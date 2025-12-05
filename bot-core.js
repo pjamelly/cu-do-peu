@@ -2,6 +2,10 @@ const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 
+// Global cache for profile data
+const profileCache = new Map();
+const CACHE_TTL = 3600000; // 1 hour in milliseconds
+
 function normalizeNumber(n) {
   return (n || '').replace(/\D+/g, '');
 }
@@ -37,9 +41,18 @@ async function withTimeout(promise, ms, label) {
 }
 
 async function downloadPhoto(url, filename) {
-  const response = await axios.get(url, { responseType: 'arraybuffer' });
-  await fs.promises.mkdir(path.dirname(filename), { recursive: true });
-  await fs.promises.writeFile(filename, response.data);
+  try {
+    const response = await axios.get(url, { 
+      responseType: 'arraybuffer',
+      timeout: 15000,
+      maxContentLength: 10 * 1024 * 1024 // 10MB max
+    });
+    await fs.promises.mkdir(path.dirname(filename), { recursive: true });
+    await fs.promises.writeFile(filename, response.data);
+  } catch (err) {
+    console.error(`Error downloading photo from ${url}:`, err.message);
+    throw err;
+  }
 }
 
 async function fetchProfile(client, rawNumber, options = {}) {
@@ -57,6 +70,14 @@ async function fetchProfile(client, rawNumber, options = {}) {
 
   if (!numeroNormalizado) {
     return { numero: rawNumber, numeroNormalizado, existe: false, fotoUrl: null, fotoArquivo: null, chatLink: null, erro: 'numero invalido' };
+  }
+
+  // Check cache first
+  const cacheKey = numeroNormalizado;
+  const cached = profileCache.get(cacheKey);
+  if (cached && (Date.now() - cached.timestamp) < CACHE_TTL) {
+    console.log(`Cache hit for ${numeroNormalizado}`);
+    return { ...cached.data, numero: rawNumber };
   }
 
   const waId = `${numeroNormalizado}@c.us`;
@@ -124,7 +145,15 @@ async function fetchProfile(client, rawNumber, options = {}) {
   }
 
   const chatLink = `https://wa.me/${numeroNormalizado}`;
-  return { numero: rawNumber, numeroNormalizado, existe: true, fotoUrl, fotoArquivo, chatLink, erroFoto: fotoUrl ? null : erroFoto };
+  const result = { numero: rawNumber, numeroNormalizado, existe: true, fotoUrl, fotoArquivo, chatLink, erroFoto: fotoUrl ? null : erroFoto };
+  
+  // Cache the result
+  profileCache.set(cacheKey, {
+    data: result,
+    timestamp: Date.now()
+  });
+  
+  return result;
 }
 
 async function fetchWithTimeout(fn, timeoutMs) {
@@ -157,6 +186,8 @@ async function runBatch(client, numbers, options = {}, onProgress = () => {}) {
   const results = [];
   let stopped = false;
 
+  console.log(`Starting batch processing for ${unique.length} numbers`);
+
   for (let i = 0; i < unique.length; i += 1) {
     const numero = unique[i];
     const numeroNormalizado = normalizeNumber(numero);
@@ -164,38 +195,57 @@ async function runBatch(client, numbers, options = {}, onProgress = () => {}) {
     onProgress({ type: 'progress', index: i, total: unique.length, numero });
 
     if (shouldStop()) {
+      console.log(`Batch processing stopped at index ${i}`);
       stopped = true;
       onProgress({ type: 'stopped', index: i, total: unique.length });
       break;
     }
 
-    const rawResult = await fetchProfile(client, numero, options);
-    const result = {
-      numero,
-      numeroNormalizado,
-      cpf: null,
-      nome: null,
-      mae: null,
-      existe: false,
-      fotoUrl: null,
-      fotoArquivo: null,
-      chatLink: null,
-      ...rawResult,
-      duracaoMs: Date.now() - startedAt
-    };
+    try {
+      const rawResult = await fetchProfile(client, numero, options);
+      const result = {
+        numero,
+        numeroNormalizado,
+        cpf: null,
+        nome: null,
+        mae: null,
+        existe: false,
+        fotoUrl: null,
+        fotoArquivo: null,
+        chatLink: null,
+        ...rawResult,
+        duracaoMs: Date.now() - startedAt
+      };
 
-    if (rawResult && rawResult.erro === 'timeout') {
-      result.erro = 'timeout';
+      if (rawResult && rawResult.erro === 'timeout') {
+        result.erro = 'timeout';
+      }
+
+      results.push(result);
+      onProgress({ type: 'result', index: i, result, total: unique.length });
+    } catch (err) {
+      console.error(`Error processing ${numero}:`, err.message);
+      results.push({
+        numero,
+        numeroNormalizado,
+        cpf: null,
+        nome: null,
+        mae: null,
+        existe: false,
+        fotoUrl: null,
+        fotoArquivo: null,
+        chatLink: null,
+        erro: err.message || 'erro_desconhecido',
+        duracaoMs: Date.now() - startedAt
+      });
     }
-
-    results.push(result);
-    onProgress({ type: 'result', index: i, result, total: unique.length });
 
     if (delayMs > 0 && i < unique.length - 1) {
       await sleep(delayMs);
     }
   }
 
+  console.log(`Batch processing completed. Processed ${results.length} numbers`);
   return { results, stopped, totalPlanned: unique.length };
 }
 
@@ -204,28 +254,56 @@ async function saveOutputs(resultsArg, opts = {}) {
   const outputJson = opts.outputJson || path.join(process.cwd(), 'resultado.json');
   const outputCsv = opts.outputCsv || path.join(process.cwd(), 'resultado.csv');
 
-  await fs.promises.writeFile(outputJson, JSON.stringify(results, null, 2));
+  try {
+    // Ensure directory exists
+    await fs.promises.mkdir(path.dirname(outputJson), { recursive: true });
+    await fs.promises.mkdir(path.dirname(outputCsv), { recursive: true });
 
-  const header = 'numero;numero_normalizado;cpf;nome;mae;existe;foto_url;foto_arquivo;chat_link;erro;duracao_ms';
-  const lines = results.map(r => {
-    const fields = [
-      r.numero || '',
-      r.numeroNormalizado || '',
-      r.cpf || '',
-      r.nome || '',
-      r.mae || '',
-      r.existe ? 'true' : 'false',
-      r.fotoUrl || '',
-      r.fotoArquivo || '',
-      r.chatLink || '',
-      r.erro || '',
-      r.duracaoMs || ''
-    ];
-    return fields.map(f => `"${String(f).replace(/"/g, '""')}"`).join(';');
-  });
+    // Save JSON
+    await fs.promises.writeFile(outputJson, JSON.stringify(results, null, 2), 'utf8');
+    console.log(`Results saved to JSON: ${outputJson}`);
 
-  await fs.promises.writeFile(outputCsv, [header, ...lines].join('\n'));
+    // Save CSV
+    const header = 'numero;numero_normalizado;cpf;nome;mae;existe;foto_url;foto_arquivo;chat_link;erro;duracao_ms';
+    const lines = results.map(r => {
+      const fields = [
+        r.numero || '',
+        r.numeroNormalizado || '',
+        r.cpf || '',
+        r.nome || '',
+        r.mae || '',
+        r.existe ? 'true' : 'false',
+        r.fotoUrl || '',
+        r.fotoArquivo || '',
+        r.chatLink || '',
+        r.erro || '',
+        r.duracaoMs || ''
+      ];
+      return fields.map(f => `"${String(f).replace(/"/g, '""')}"`).join(';');
+    });
+
+    await fs.promises.writeFile(outputCsv, [header, ...lines].join('\n'), 'utf8');
+    console.log(`Results saved to CSV: ${outputCsv}`);
+  } catch (err) {
+    console.error('Error saving outputs:', err);
+    throw err;
+  }
 }
+
+// Clear old cache entries periodically
+setInterval(() => {
+  const now = Date.now();
+  let cleared = 0;
+  for (const [key, value] of profileCache.entries()) {
+    if (now - value.timestamp > CACHE_TTL) {
+      profileCache.delete(key);
+      cleared++;
+    }
+  }
+  if (cleared > 0) {
+    console.log(`Cleared ${cleared} expired cache entries`);
+  }
+}, CACHE_TTL);
 
 module.exports = {
   normalizeNumber,
