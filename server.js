@@ -1,197 +1,435 @@
-const path = require('path');
-const axios = require('axios');
 const express = require('express');
-const { Client, LocalAuth } = require('whatsapp-web.js');
-const { parseNumbers, runBatch, saveOutputs, normalizeNumber } = require('./bot-core');
+const path = require('path');
+const { initWhatsAppClient, checkNumbers } = require('./bot-core');
+const cors = require('cors');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json({ limit: '1mb' }));
+// Middleware
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-const sseClients = new Set();
-let state = {
+// Rate limiting for API endpoints
+const requestCounts = new Map();
+const RATE_LIMIT_WINDOW = 60000; // 1 minute
+const MAX_REQUESTS = 10;
+
+function rateLimit(req, res, next) {
+  const ip = req.ip || req.connection.remoteAddress;
+  const now = Date.now();
+  
+  if (!requestCounts.has(ip)) {
+    requestCounts.set(ip, []);
+  }
+  
+  const requests = requestCounts.get(ip).filter(time => now - time < RATE_LIMIT_WINDOW);
+  
+  if (requests.length >= MAX_REQUESTS) {
+    return res.status(429).json({ 
+      success: false, 
+      message: 'Muitas requisições. Tente novamente em alguns instantes.' 
+    });
+  }
+  
+  requests.push(now);
+  requestCounts.set(ip, requests);
+  next();
+}
+
+// Clean up old rate limit entries periodically
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, times] of requestCounts.entries()) {
+    const validTimes = times.filter(time => now - time < RATE_LIMIT_WINDOW);
+    if (validTimes.length === 0) {
+      requestCounts.delete(ip);
+    } else {
+      requestCounts.set(ip, validTimes);
+    }
+  }
+}, RATE_LIMIT_WINDOW);
+
+/**
+ * Application state
+ */
+const state = {
   whatsappReady: false,
   running: false,
-  lastRunAt: null,
+  stopRequested: false,
   lastResults: [],
-  stopRequested: false
+  currentProgress: {
+    processed: 0,
+    withPhoto: 0,
+    withoutPhoto: 0,
+    total: 0
+  }
 };
+
+/**
+ * SSE clients management
+ */
+const sseClients = [];
 
 function sendEvent(event, data) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  sseClients.forEach(res => res.write(payload));
+  sseClients.forEach(client => {
+    try {
+      client.write(payload);
+    } catch (error) {
+      console.error('[SSE] Error sending event:', error.message);
+    }
+  });
 }
 
+function broadcastStatus() {
+  const status = state.running ? 'running' : state.whatsappReady ? 'ready' : 'waiting_qr';
+  sendEvent('status', { status });
+}
+
+/**
+ * Initialize WhatsApp client
+ */
+let client = null;
+
+async function setupWhatsApp() {
+  try {
+    console.log('[WhatsApp] Initializing client...');
+    
+    client = await initWhatsAppClient({
+      onQR: (qr) => {
+        console.log('[WhatsApp] QR Code generated');
+        sendEvent('qr', { qr });
+      },
+      onReady: () => {
+        console.log('[WhatsApp] Client ready!');
+        state.whatsappReady = true;
+        broadcastStatus();
+      },
+      onDisconnected: () => {
+        console.log('[WhatsApp] Client disconnected');
+        state.whatsappReady = false;
+        broadcastStatus();
+      }
+    });
+  } catch (error) {
+    console.error('[WhatsApp] Initialization error:', error);
+  }
+}
+
+// Initialize WhatsApp on startup
+setupWhatsApp();
+
+/**
+ * API Routes
+ */
+
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({
+    success: true,
+    status: 'healthy',
+    whatsappReady: state.whatsappReady,
+    running: state.running,
+    uptime: process.uptime(),
+    memory: process.memoryUsage()
+  });
+});
+
+// SSE endpoint for real-time updates
 app.get('/api/events', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
 
-  sseClients.add(res);
-  res.write('retry: 2000\n\n');
-  sendEvent('status', { status: state.running ? 'running' : state.whatsappReady ? 'ready' : 'waiting_qr' });
+  sseClients.push(res);
+  console.log(`[SSE] Client connected. Total clients: ${sseClients.length}`);
+
+  // Send initial status
+  broadcastStatus();
+  
+  if (state.running) {
+    sendEvent('progress', state.currentProgress);
+  }
 
   req.on('close', () => {
-    sseClients.delete(res);
-  });
-});
-
-app.get('/api/status', (req, res) => {
-  res.json({
-    running: state.running,
-    whatsappReady: state.whatsappReady,
-    lastRunAt: state.lastRunAt,
-    totalLastResults: state.lastResults.length
-  });
-});
-
-app.get('/api/results', (req, res) => {
-  res.json(state.lastResults);
-});
-
-app.post('/api/start', async (req, res) => {
-  if (!state.whatsappReady) {
-    return res.status(400).json({ message: 'Aguardando leitura do QR e conexao do WhatsApp.' });
-  }
-  if (state.running) {
-    return res.status(409).json({ message: 'Ja existe uma execucao em andamento.' });
-  }
-
-  // Aceita string com quebras de linha ou ponto e virgula, ou um array
-  function parseList(raw) {
-    if (!raw) return [];
-    if (Array.isArray(raw)) {
-      return raw.map(v => String(v).trim()).filter(Boolean);
+    const index = sseClients.indexOf(res);
+    if (index !== -1) {
+      sseClients.splice(index, 1);
     }
-    return String(raw)
-      .split(/(?:\r?\n|;)+/)
-      .map(v => String(v).trim())
-      .filter(Boolean);
+    console.log(`[SSE] Client disconnected. Total clients: ${sseClients.length}`);
+  });
+});
+
+// Get current state
+app.get('/api/state', (req, res) => {
+  res.json({
+    success: true,
+    whatsappReady: state.whatsappReady,
+    running: state.running,
+    progress: state.currentProgress,
+    resultsCount: state.lastResults.length
+  });
+});
+
+// Get results
+app.get('/api/results', (req, res) => {
+  res.json({
+    success: true,
+    results: state.lastResults,
+    total: state.lastResults.length
+  });
+});
+
+// Download results
+app.get('/api/download/:format', (req, res) => {
+  const { format } = req.params;
+  
+  if (state.lastResults.length === 0) {
+    return res.status(404).json({ 
+      success: false, 
+      message: 'Nenhum resultado disponível para download.' 
+    });
   }
-
-  const numbers = parseList(req.body.numeros || req.body.numbers || req.body.text || '');
-  if (!numbers.length) {
-    return res.status(400).json({ message: 'Nenhum numero enviado.' });
-  }
-
-  const cpfsRaw = parseList(req.body.cpfs || req.body.cpf || '');
-  const cpfsNormalized = cpfsRaw.map(normalizeNumber);
-  console.log('[start] recebidos', { numeros: numbers.length, cpfs: cpfsNormalized.length });
-
-  const options = {
-    photosDir: req.body.photosDir || path.join(__dirname, 'fotos'),
-    downloadPhotos: req.body.downloadPhotos !== false,
-    delayMs: Number(req.body.delayMs || 300),
-    timeoutMs: Number(req.body.timeoutMs || 10000)
-  };
-
-  state.stopRequested = false;
-  state.running = true;
-  sendEvent('status', { status: 'running', total: numbers.length });
-  res.json({ status: 'started', total: numbers.length, options });
 
   try {
-    const { results, stopped, totalPlanned } = await runBatch(
-      client,
-      numbers,
-      { ...options, shouldStop: () => state.stopRequested, deduplicate: false },
-      payload => {
-        if (payload.type === 'progress') {
-          sendEvent('progress', payload);
-        }
-        if (payload.type === 'result') {
-          sendEvent('result', payload);
-        }
-      }
-    );
-
-    // Enriquecer com CPF e mae (API externa) apenas quando ha WhatsApp ativo E foto
-    async function fetchCpfData(cpf) {
-      if (!cpf) return { mae: null, nome: null };
-      try {
-        const response = await axios.post(
-          'https://gallery-hello-msie-oils.trycloudflare.com/api/search',
-          { cpfs: cpf, timeout: 30, idle_wait: 5, max_messages: 5 },
-          { timeout: 30000 }
-        );
-        const first = response.data?.results?.[0];
-        return { mae: first?.mae || null, nome: first?.nome || null, raw: first };
-      } catch (err) {
-        return { mae: null, nome: null, erro: err.message || String(err) };
-      }
-    }
-
-    if (cpfsNormalized.length) {
-      const cacheCpf = new Map(); // evita consultas repetidas para o mesmo CPF
-      async function getCpfEnriched(cpf) {
-        if (!cpf) return { mae: null, nome: null };
-        if (cacheCpf.has(cpf)) return cacheCpf.get(cpf);
-        const p = fetchCpfData(cpf);
-        cacheCpf.set(cpf, p);
-        return p;
-      }
-
-      for (let i = 0; i < results.length; i += 1) {
-        const cpf = cpfsNormalized[i] || '';
-        results[i].cpf = cpf;
-        const data = await getCpfEnriched(cpf);
-        results[i].mae = data.mae;
-        results[i].nome = data.nome;
-        if (data.erro) {
-          results[i].erroCpf = data.erro;
-        }
-        sendEvent('result', { type: 'result', index: i, result: results[i], total: results.length });
-      }
-    }
-
-    state.lastResults = results;
-    state.lastRunAt = new Date().toISOString();
-    await saveOutputs(results, { outputJson: path.join(__dirname, 'resultado.json'), outputCsv: path.join(__dirname, 'resultado.csv') });
-
-    const ok = results.filter(r => r.existe).length;
-    if (stopped) {
-      sendEvent('stopped', { processed: results.length, planned: totalPlanned });
+    if (format === 'json') {
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', 'attachment; filename="resultados.json"');
+      res.send(JSON.stringify(state.lastResults, null, 2));
+    } else if (format === 'csv') {
+      const csv = ['Numero,Normalizado,Existe,Foto,Erro'].concat(
+        state.lastResults.map(r => 
+          `${r.numero},${r.numeroNormalizado},${r.existe ? 'Sim' : 'Não'},${r.fotoUrl ? 'Sim' : 'Não'},${r.erro || ''}`
+        )
+      ).join('\n');
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="resultados.csv"');
+      res.send(csv);
     } else {
-      sendEvent('done', { total: results.length, ok });
+      res.status(400).json({ 
+        success: false, 
+        message: 'Formato inválido. Use "json" ou "csv".' 
+      });
     }
-  } catch (err) {
-    sendEvent('error', { message: err.message || String(err) });
-  } finally {
-    state.running = false;
-    state.stopRequested = false;
-    sendEvent('status', { status: 'ready' });
+  } catch (error) {
+    console.error('[Download] Error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Erro ao gerar arquivo de download.' 
+    });
   }
 });
 
+// Start verification
+app.post('/api/start', rateLimit, async (req, res) => {
+  try {
+    // Validate WhatsApp connection
+    if (!state.whatsappReady) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Aguardando leitura do QR e conexão do WhatsApp.' 
+      });
+    }
+
+    // Check if already running
+    if (state.running) {
+      return res.status(409).json({ 
+        success: false, 
+        message: 'Já existe uma execução em andamento.' 
+      });
+    }
+
+    // Parse input numbers
+    const { numeros, cpfs, options = {} } = req.body;
+    
+    if (!numeros) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Nenhum número enviado.' 
+      });
+    }
+
+    // Parse numbers from various formats
+    let numbers = [];
+    if (typeof numeros === 'string') {
+      numbers = numeros.split(/[\n;,]+/).map(n => n.trim()).filter(Boolean);
+    } else if (Array.isArray(numeros)) {
+      numbers = numeros.map(n => String(n).trim()).filter(Boolean);
+    }
+
+    if (numbers.length === 0) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Nenhum número válido encontrado.' 
+      });
+    }
+
+    console.log(`[Start] Processing ${numbers.length} numbers`);
+
+    // Reset state
+    state.running = true;
+    state.stopRequested = false;
+    state.lastResults = [];
+    state.currentProgress = {
+      processed: 0,
+      withPhoto: 0,
+      withoutPhoto: 0,
+      total: numbers.length
+    };
+
+    broadcastStatus();
+    sendEvent('progress', state.currentProgress);
+
+    // Send immediate response
+    res.json({ 
+      success: true, 
+      message: 'Verificação iniciada', 
+      total: numbers.length 
+    });
+
+    // Process numbers asynchronously
+    try {
+      const results = await checkNumbers(
+        client,
+        numbers,
+        cpfs || [],
+        {
+          ...options,
+          shouldStop: () => state.stopRequested,
+          deduplicate: false,
+          onProgress: (result) => {
+            state.lastResults.push(result);
+            state.currentProgress.processed++;
+            
+            if (result.fotoUrl) {
+              state.currentProgress.withPhoto++;
+            } else {
+              state.currentProgress.withoutPhoto++;
+            }
+
+            sendEvent('result', result);
+            sendEvent('progress', state.currentProgress);
+          }
+        }
+      );
+
+      console.log(`[Complete] Processed ${results.length} numbers`);
+      
+      state.running = false;
+      broadcastStatus();
+      
+      sendEvent('complete', {
+        total: results.length,
+        withPhoto: state.currentProgress.withPhoto,
+        withoutPhoto: state.currentProgress.withoutPhoto
+      });
+
+    } catch (error) {
+      console.error('[Processing] Error:', error);
+      state.running = false;
+      broadcastStatus();
+      
+      sendEvent('error', { 
+        message: 'Erro durante o processamento: ' + error.message 
+      });
+    }
+
+  } catch (error) {
+    console.error('[Start] Error:', error);
+    state.running = false;
+    
+    res.status(500).json({ 
+      success: false, 
+      message: 'Erro ao iniciar verificação: ' + error.message 
+    });
+  }
+});
+
+// Stop verification
 app.post('/api/stop', (req, res) => {
   if (!state.running) {
-    return res.status(400).json({ message: 'Nenhum processo em andamento.' });
+    return res.status(400).json({ 
+      success: false, 
+      message: 'Nenhuma execução em andamento.' 
+    });
   }
+
+  console.log('[Stop] Stopping verification...');
   state.stopRequested = true;
-  sendEvent('status', { status: 'stopping' });
-  res.json({ status: 'stopping' });
+  
+  res.json({ 
+    success: true, 
+    message: 'Solicitação de parada enviada.' 
+  });
 });
 
-const client = new Client({
-  authStrategy: new LocalAuth({ dataPath: path.join(__dirname, '.wwebjs_auth') }),
-  puppeteer: { headless: true }
+// Clear results
+app.post('/api/clear', (req, res) => {
+  state.lastResults = [];
+  state.currentProgress = {
+    processed: 0,
+    withPhoto: 0,
+    withoutPhoto: 0,
+    total: 0
+  };
+
+  res.json({ 
+    success: true, 
+    message: 'Resultados limpos.' 
+  });
 });
 
-client.on('qr', qr => sendEvent('qr', { qr }));
-client.on('ready', () => {
-  state.whatsappReady = true;
-  sendEvent('status', { status: state.running ? 'running' : 'ready' });
+/**
+ * Error handling
+ */
+app.use((err, req, res, next) => {
+  console.error('[Error]', err);
+  res.status(500).json({ 
+    success: false, 
+    message: 'Erro interno do servidor.' 
+  });
 });
-client.on('auth_failure', msg => sendEvent('error', { message: `Falha de autenticacao: ${msg}` }));
-client.on('disconnected', reason => sendEvent('error', { message: `Cliente desconectado: ${reason}` }));
 
-client.initialize().catch(err => {
-  sendEvent('error', { message: err.message || String(err) });
+/**
+ * Start server
+ */
+const server = app.listen(PORT, () => {
+  console.log(`\n🚀 Server running on http://localhost:${PORT}`);
+  console.log(`📱 WhatsApp bot initializing...\n`);
 });
 
-app.listen(PORT, () => {
-  console.log(`Interface web ativa em http://localhost:${PORT}`);
-});
+/**
+ * Graceful shutdown
+ */
+process.on('SIGTERM', gracefulShutdown);
+process.on('SIGINT', gracefulShutdown);
+
+function gracefulShutdown() {
+  console.log('\n[Shutdown] Gracefully shutting down...');
+  
+  server.close(() => {
+    console.log('[Shutdown] HTTP server closed');
+    
+    if (client) {
+      client.destroy().then(() => {
+        console.log('[Shutdown] WhatsApp client destroyed');
+        process.exit(0);
+      }).catch((error) => {
+        console.error('[Shutdown] Error destroying client:', error);
+        process.exit(1);
+      });
+    } else {
+      process.exit(0);
+    }
+  });
+
+  // Force shutdown after 10 seconds
+  setTimeout(() => {
+    console.error('[Shutdown] Forcing shutdown...');
+    process.exit(1);
+  }, 10000);
+}

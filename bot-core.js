@@ -1,237 +1,365 @@
+const { Client, LocalAuth } = require('whatsapp-web.js');
+const qrcode = require('qrcode-terminal');
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 
+/**
+ * Normalize phone number by removing non-digit characters
+ * @param {string} n - Phone number
+ * @returns {string} Normalized number
+ */
 function normalizeNumber(n) {
-  return (n || '').replace(/\D+/g, '');
+  return String(n).replace(/\D/g, '');
 }
 
+/**
+ * Parse numbers from various input formats
+ * @param {string|array} input - Input data
+ * @returns {array} Array of numbers
+ */
 function parseNumbers(input) {
-  if (!input) return [];
-  const lines = Array.isArray(input) ? input : String(input).split(/\r?\n/);
-  return lines
-    .flatMap(line => String(line).split(/[;,]/))
-    .map(value => String(value).trim())
-    .filter(Boolean);
-}
-
-function loadNumbersFromCsv(csvPath) {
-  if (!fs.existsSync(csvPath)) {
-    throw new Error(`Arquivo CSV nao encontrado em ${csvPath}`);
+  if (Array.isArray(input)) {
+    return input.map(n => normalizeNumber(n)).filter(Boolean);
   }
-  return parseNumbers(fs.readFileSync(csvPath, 'utf8'));
+  
+  if (typeof input === 'string') {
+    return input
+      .split(/[\n;,]+/)
+      .map(n => normalizeNumber(n))
+      .filter(Boolean);
+  }
+  
+  return [];
 }
 
-async function sleep(ms) {
+/**
+ * Load numbers from CSV file
+ * @param {string} csvPath - Path to CSV file
+ * @returns {array} Array of numbers
+ */
+function loadNumbersFromCSV(csvPath) {
+  if (!fs.existsSync(csvPath)) {
+    throw new Error(`Arquivo CSV não encontrado: ${csvPath}`);
+  }
+  
+  const content = fs.readFileSync(csvPath, 'utf-8');
+  return parseNumbers(content);
+}
+
+/**
+ * Sleep utility
+ * @param {number} ms - Milliseconds to sleep
+ */
+function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function withTimeout(promise, ms, label) {
-  if (!ms) return promise;
+/**
+ * Timeout wrapper for promises
+ * @param {Promise} promise - Promise to wrap
+ * @param {number} ms - Timeout in milliseconds
+ * @param {string} errorMsg - Error message on timeout
+ */
+function withTimeout(promise, ms, errorMsg = 'timeout') {
   return Promise.race([
     promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(label || 'timeout')), ms)
+    new Promise((_, reject) => 
+      setTimeout(() => reject(new Error(errorMsg)), ms)
     )
   ]);
 }
 
-async function downloadPhoto(url, filename) {
-  const response = await axios.get(url, { responseType: 'arraybuffer' });
-  await fs.promises.mkdir(path.dirname(filename), { recursive: true });
-  await fs.promises.writeFile(filename, response.data);
+/**
+ * Download image from URL
+ * @param {string} url - Image URL
+ * @returns {Buffer} Image buffer
+ */
+async function downloadImage(url) {
+  try {
+    const response = await axios.get(url, { 
+      responseType: 'arraybuffer',
+      timeout: 10000
+    });
+    return Buffer.from(response.data);
+  } catch (error) {
+    console.error('[Download] Error downloading image:', error.message);
+    return null;
+  }
 }
 
-async function fetchProfile(client, rawNumber, options = {}) {
+/**
+ * Initialize WhatsApp client
+ * @param {object} callbacks - Event callbacks
+ * @returns {Promise<Client>} WhatsApp client
+ */
+async function initWhatsAppClient(callbacks = {}) {
+  const { onQR, onReady, onDisconnected } = callbacks;
+
+  const client = new Client({
+    authStrategy: new LocalAuth(),
+    puppeteer: {
+      headless: true,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-accelerated-2d-canvas',
+        '--no-first-run',
+        '--no-zygote',
+        '--disable-gpu'
+      ]
+    }
+  });
+
+  client.on('qr', (qr) => {
+    console.log('[WhatsApp] QR Code received');
+    qrcode.generate(qr, { small: true });
+    if (onQR) onQR(qr);
+  });
+
+  client.on('ready', () => {
+    console.log('[WhatsApp] Client is ready!');
+    if (onReady) onReady();
+  });
+
+  client.on('authenticated', () => {
+    console.log('[WhatsApp] Client authenticated');
+  });
+
+  client.on('auth_failure', (msg) => {
+    console.error('[WhatsApp] Authentication failure:', msg);
+  });
+
+  client.on('disconnected', (reason) => {
+    console.log('[WhatsApp] Client disconnected:', reason);
+    if (onDisconnected) onDisconnected(reason);
+  });
+
+  await client.initialize();
+  return client;
+}
+
+/**
+ * Check a single phone number for WhatsApp profile photo
+ * @param {Client} client - WhatsApp client
+ * @param {string} rawNumber - Phone number to check
+ * @param {object} options - Options
+ * @returns {object} Result object
+ */
+async function checkSingleNumber(client, rawNumber, options = {}) {
+  const {
+    numberAttempts = 3,
+    numberTimeoutMs = 8000,
+    photoAttempts = 4,
+    photoTimeoutMs = 6000,
+    photoDelayMs = 400,
+    photoBackoff = 1.5,
+    numberDelayMs = 400
+  } = options;
+
   const numeroNormalizado = normalizeNumber(rawNumber);
-  const photosDir = options.photosDir || path.join(process.cwd(), 'fotos');
-  const downloadPhotos = options.downloadPhotos !== false;
-  const baseTimeoutMs = Number(options.timeoutMs || 10000);
-  const photoTimeoutMs = Math.max(baseTimeoutMs, 12000);
-  const numberTimeoutMs = baseTimeoutMs;
-  const photoAttempts = 6;
-  const photoDelayMs = 300;
-  const photoBackoff = 1.8;
-  const numberAttempts = 3;
-  const numberDelayMs = 300;
 
-  if (!numeroNormalizado) {
-    return { numero: rawNumber, numeroNormalizado, existe: false, fotoUrl: null, fotoArquivo: null, chatLink: null, erro: 'numero invalido' };
+  // Validate number format
+  if (!numeroNormalizado || numeroNormalizado.length < 10) {
+    return { 
+      numero: rawNumber, 
+      numeroNormalizado, 
+      existe: false, 
+      fotoUrl: null, 
+      fotoArquivo: null, 
+      chatLink: null, 
+      erro: 'numero_invalido' 
+    };
   }
 
-  const waId = `${numeroNormalizado}@c.us`;
+  const waId = numeroNormalizado + '@c.us';
   let numberId = null;
-  for (let t = 0; t < numberAttempts; t += 1) {
+
+  // Try to get number ID with retries
+  for (let attempt = 0; attempt < numberAttempts; attempt++) {
     try {
-      numberId = await withTimeout(client.getNumberId(waId), numberTimeoutMs, 'timeout_getNumberId');
+      numberId = await withTimeout(
+        client.getNumberId(waId), 
+        numberTimeoutMs, 
+        'timeout_getNumberId'
+      );
+      
       if (numberId) break;
-    } catch (err) {
-      if (t === numberAttempts - 1) {
-        return { numero: rawNumber, numeroNormalizado, existe: false, fotoUrl: null, fotoArquivo: null, chatLink: null, erro: err.message || 'erro_getNumberId' };
+      
+    } catch (error) {
+      console.error(`[Check] Error getting number ID (attempt ${attempt + 1}):`, error.message);
+      
+      if (attempt === numberAttempts - 1) {
+        return { 
+          numero: rawNumber, 
+          numeroNormalizado, 
+          existe: false, 
+          fotoUrl: null, 
+          fotoArquivo: null, 
+          chatLink: null, 
+          erro: error.message || 'erro_getNumberId' 
+        };
       }
+      
+      await sleep(numberDelayMs * (attempt + 1));
     }
-    await sleep(numberDelayMs);
   }
 
+  // Number doesn't exist on WhatsApp
   if (!numberId) {
-    return { numero: rawNumber, numeroNormalizado, existe: false, fotoUrl: null, fotoArquivo: null, chatLink: null, erro: 'nao_existe' };
+    return { 
+      numero: rawNumber, 
+      numeroNormalizado, 
+      existe: false, 
+      fotoUrl: null, 
+      fotoArquivo: null, 
+      chatLink: null, 
+      erro: 'nao_existe' 
+    };
   }
 
-  const jid = numberId._serialized || waId;
-  const candidateJids = [
-    jid,
-    `${numeroNormalizado}@c.us`,
-    `${numeroNormalizado}@s.whatsapp.net`,
-    `+${numeroNormalizado}@c.us`
-  ];
-
+  // Number exists, try to get profile photo
   let fotoUrl = null;
-  let erroFoto = null;
+  const candidates = [numberId._serialized, waId];
 
-  for (let t = 0; t < photoAttempts; t += 1) {
-    for (const cand of candidateJids) {
+  for (let attempt = 0; attempt < photoAttempts; attempt++) {
+    for (const candidate of candidates) {
       try {
-        fotoUrl = await withTimeout(client.getProfilePicUrl(cand), photoTimeoutMs, 'timeout_getProfilePicUrl');
-      } catch (err) {
-        erroFoto = err.message || 'erro_getProfilePicUrl';
+        fotoUrl = await withTimeout(
+          client.getProfilePicUrl(candidate), 
+          photoTimeoutMs, 
+          'timeout_getProfilePicUrl'
+        );
+        
+        if (fotoUrl) break;
+        
+      } catch (error) {
+        // Silently continue to next attempt
       }
-
-      if (!fotoUrl) {
-        try {
-          const contact = await withTimeout(client.getContactById(cand), photoTimeoutMs, 'timeout_getContact');
-          if (contact) {
-            fotoUrl = await withTimeout(contact.getProfilePicUrl(), photoTimeoutMs, 'timeout_getProfilePicUrl_contact');
-          }
-        } catch (err) {
-          if (!erroFoto) erroFoto = err.message || 'erro_getProfilePicUrl_contact';
-        }
-      }
-
-      if (fotoUrl) break;
     }
+
     if (fotoUrl) break;
-    await sleep(photoDelayMs * Math.pow(photoBackoff, t));
-  }
 
-  let fotoArquivo = null;
-  if (fotoUrl && downloadPhotos) {
-    try {
-      fotoArquivo = path.join(photosDir, `${numeroNormalizado}.jpg`);
-      await downloadPhoto(fotoUrl, fotoArquivo);
-    } catch (err) {
-      erroFoto = err.message || String(err);
-    }
+    // Exponential backoff
+    const delay = photoDelayMs * Math.pow(photoBackoff, attempt);
+    await sleep(delay);
   }
 
   const chatLink = `https://wa.me/${numeroNormalizado}`;
-  return { numero: rawNumber, numeroNormalizado, existe: true, fotoUrl, fotoArquivo, chatLink, erroFoto: fotoUrl ? null : erroFoto };
+
+  return {
+    numero: rawNumber,
+    numeroNormalizado,
+    existe: true,
+    fotoUrl: fotoUrl || null,
+    fotoArquivo: null,
+    chatLink,
+    erro: null
+  };
 }
 
-async function fetchWithTimeout(fn, timeoutMs) {
-  if (!timeoutMs) return fn();
-  return Promise.race([
-    fn(),
-    new Promise(resolve => setTimeout(() => resolve({ erro: 'timeout' }), timeoutMs))
-  ]);
-}
+/**
+ * Check multiple phone numbers
+ * @param {Client} client - WhatsApp client
+ * @param {array} numbers - Array of phone numbers
+ * @param {array} cpfs - Array of CPFs (optional)
+ * @param {object} options - Options
+ * @returns {array} Array of results
+ */
+async function checkNumbers(client, numbers, cpfs = [], options = {}) {
+  const {
+    shouldStop = () => false,
+    onProgress = null,
+    deduplicate = true,
+    delayBetweenNumbers = 500
+  } = options;
 
-async function runBatch(client, numbers, options = {}, onProgress = () => {}) {
-  const deduplicate = options.deduplicate !== false;
-  const unique = [];
-  if (deduplicate) {
-    const seen = new Set();
-    for (const raw of numbers) {
-      const normalized = normalizeNumber(raw);
-      if (normalized && !seen.has(normalized)) {
-        seen.add(normalized);
-        unique.push(raw);
-      }
-    }
-  } else {
-    unique.push(...numbers);
-  }
+  // Deduplicate numbers if requested
+  const uniqueNumbers = deduplicate 
+    ? [...new Set(numbers.map(normalizeNumber))]
+    : numbers;
 
-  const delayMs = Number(options.delayMs || 0);
-  const timeoutMs = Number(options.timeoutMs || 8000);
-  const shouldStop = typeof options.shouldStop === 'function' ? options.shouldStop : () => false;
+  console.log(`[Check] Processing ${uniqueNumbers.length} numbers`);
+
   const results = [];
-  let stopped = false;
 
-  for (let i = 0; i < unique.length; i += 1) {
-    const numero = unique[i];
-    const numeroNormalizado = normalizeNumber(numero);
-    const startedAt = Date.now();
-    onProgress({ type: 'progress', index: i, total: unique.length, numero });
-
+  for (let i = 0; i < uniqueNumbers.length; i++) {
+    // Check if stop was requested
     if (shouldStop()) {
-      stopped = true;
-      onProgress({ type: 'stopped', index: i, total: unique.length });
+      console.log('[Check] Stop requested, aborting...');
       break;
     }
 
-    const rawResult = await fetchProfile(client, numero, options);
-    const result = {
-      numero,
-      numeroNormalizado,
-      cpf: null,
-      nome: null,
-      mae: null,
-      existe: false,
-      fotoUrl: null,
-      fotoArquivo: null,
-      chatLink: null,
-      ...rawResult,
-      duracaoMs: Date.now() - startedAt
-    };
+    const number = uniqueNumbers[i];
+    console.log(`[Check] Processing ${i + 1}/${uniqueNumbers.length}: ${number}`);
 
-    if (rawResult && rawResult.erro === 'timeout') {
-      result.erro = 'timeout';
-    }
+    try {
+      const result = await checkSingleNumber(client, number, options);
+      results.push(result);
 
-    results.push(result);
-    onProgress({ type: 'result', index: i, result, total: unique.length });
+      // Call progress callback
+      if (onProgress) {
+        onProgress(result);
+      }
 
-    if (delayMs > 0 && i < unique.length - 1) {
-      await sleep(delayMs);
+      // Delay between numbers to avoid rate limiting
+      if (i < uniqueNumbers.length - 1) {
+        await sleep(delayBetweenNumbers);
+      }
+
+    } catch (error) {
+      console.error(`[Check] Error processing ${number}:`, error);
+      
+      const errorResult = {
+        numero: number,
+        numeroNormalizado: normalizeNumber(number),
+        existe: false,
+        fotoUrl: null,
+        fotoArquivo: null,
+        chatLink: null,
+        erro: error.message || 'erro_desconhecido'
+      };
+      
+      results.push(errorResult);
+      
+      if (onProgress) {
+        onProgress(errorResult);
+      }
     }
   }
 
-  return { results, stopped, totalPlanned: unique.length };
+  console.log(`[Check] Completed. Processed ${results.length} numbers`);
+  return results;
 }
 
-async function saveOutputs(resultsArg, opts = {}) {
-  const results = Array.isArray(resultsArg) ? resultsArg : resultsArg.results || [];
-  const outputJson = opts.outputJson || path.join(process.cwd(), 'resultado.json');
-  const outputCsv = opts.outputCsv || path.join(process.cwd(), 'resultado.csv');
-
-  await fs.promises.writeFile(outputJson, JSON.stringify(results, null, 2));
-
-  const header = 'numero;numero_normalizado;cpf;nome;mae;existe;foto_url;foto_arquivo;chat_link;erro;duracao_ms';
-  const lines = results.map(r => {
-    const fields = [
-      r.numero || '',
-      r.numeroNormalizado || '',
-      r.cpf || '',
-      r.nome || '',
-      r.mae || '',
-      r.existe ? 'true' : 'false',
-      r.fotoUrl || '',
-      r.fotoArquivo || '',
-      r.chatLink || '',
-      r.erro || '',
-      r.duracaoMs || ''
-    ];
-    return fields.map(f => `"${String(f).replace(/"/g, '""')}"`).join(';');
-  });
-
-  await fs.promises.writeFile(outputCsv, [header, ...lines].join('\n'));
+/**
+ * Save results to JSON file
+ * @param {array} results - Results array
+ * @param {string} outputPath - Output file path
+ */
+function saveResults(results, outputPath) {
+  try {
+    const dir = path.dirname(outputPath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    
+    fs.writeFileSync(outputPath, JSON.stringify(results, null, 2), 'utf-8');
+    console.log(`[Save] Results saved to ${outputPath}`);
+  } catch (error) {
+    console.error('[Save] Error saving results:', error);
+    throw error;
+  }
 }
 
 module.exports = {
-  normalizeNumber,
+  initWhatsAppClient,
+  checkSingleNumber,
+  checkNumbers,
+  loadNumbersFromCSV,
   parseNumbers,
-  loadNumbersFromCsv,
-  runBatch,
-  fetchProfile,
-  saveOutputs
+  normalizeNumber,
+  downloadImage,
+  saveResults
 };
