@@ -1,46 +1,92 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WhatsApp Photo Checker - iOS 26</title>
+  <title>WhatsApp Photo Bot</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="/qrious.min.js"></script>
   <style>
+    /* ========== LIQUID GLASS DESIGN SYSTEM ========== */
     :root {
-      --primary: #007AFF;
-      --primary-light: #5AC8FA;
-      --success: #34C759;
-      --warning: #FF9500;
-      --danger: #FF3B30;
-      --purple: #AF52DE;
-      --pink: #FF2D55;
+      /* Colors - iOS 26 Inspired */
+      --bg-primary: #000000;
+      --bg-secondary: #0a0a0f;
+      --glass-bg: rgba(255, 255, 255, 0.03);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --glass-highlight: rgba(255, 255, 255, 0.12);
+      
+      /* Accent Colors */
+      --accent-cyan: #00d4ff;
+      --accent-purple: #bf5af2;
+      --accent-green: #30d158;
+      --accent-pink: #ff375f;
+      --accent-orange: #ff9f0a;
+      
+      /* Text */
       --text-primary: rgba(255, 255, 255, 0.95);
       --text-secondary: rgba(255, 255, 255, 0.65);
       --text-tertiary: rgba(255, 255, 255, 0.45);
-      --glass-bg: rgba(255, 255, 255, 0.08);
-      --glass-border: rgba(255, 255, 255, 0.18);
-      --glass-shadow: rgba(0, 0, 0, 0.3);
-      --blur: 40px;
+      
+      /* Shadows */
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 16px 64px rgba(0, 0, 0, 0.5);
+      --shadow-glow: 0 0 40px rgba(0, 212, 255, 0.3);
+      
+      /* Blur */
+      --blur-sm: 12px;
+      --blur-md: 24px;
+      --blur-lg: 40px;
     }
 
+    /* ========== ANIMATIONS ========== */
+    @keyframes shimmer {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.3), 0 0 40px rgba(0, 212, 255, 0.1); }
+      50% { box-shadow: 0 0 30px rgba(0, 212, 255, 0.5), 0 0 60px rgba(0, 212, 255, 0.2); }
+    }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes rotate-gradient {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* ========== BASE STYLES ========== */
     * {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
-      box-sizing: border-box;
     }
 
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0f1629 100%);
+      background: var(--bg-primary);
       color: var(--text-primary);
       min-height: 100vh;
-      overflow-x: hidden;
+      padding: 32px;
+      line-height: 1.6;
       position: relative;
+      overflow-x: hidden;
     }
 
-    /* Animated Mesh Background */
+    /* Animated Background */
     body::before {
       content: '';
       position: fixed;
@@ -49,41 +95,65 @@
       width: 200%;
       height: 200%;
       background: 
-        radial-gradient(circle at 20% 50%, rgba(0, 122, 255, 0.15) 0%, transparent 50%),
-        radial-gradient(circle at 80% 80%, rgba(175, 82, 222, 0.15) 0%, transparent 50%),
-        radial-gradient(circle at 40% 20%, rgba(90, 200, 250, 0.1) 0%, transparent 50%),
-        radial-gradient(circle at 60% 70%, rgba(255, 45, 85, 0.1) 0%, transparent 50%);
-      animation: meshMove 20s ease-in-out infinite;
+        radial-gradient(circle at 20% 30%, rgba(0, 212, 255, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(191, 90, 242, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 50% 50%, rgba(48, 209, 88, 0.05) 0%, transparent 50%);
+      animation: rotate-gradient 30s linear infinite;
+      pointer-events: none;
       z-index: 0;
     }
 
-    @keyframes meshMove {
-      0%, 100% { transform: translate(0, 0) rotate(0deg); }
-      33% { transform: translate(5%, -5%) rotate(1deg); }
-      66% { transform: translate(-5%, 5%) rotate(-1deg); }
+    /* ========== TYPOGRAPHY ========== */
+    h1 {
+      font-size: 42px;
+      font-weight: 800;
+      letter-spacing: -1.5px;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: slide-in 0.6s ease-out;
     }
 
+    p {
+      color: var(--text-secondary);
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.5;
+      animation: slide-in 0.6s ease-out 0.1s backwards;
+    }
+
+    /* ========== LAYOUT ========== */
     .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 40px 20px;
       position: relative;
       z-index: 1;
+      max-width: 1600px;
+      margin: 0 auto;
     }
 
-    /* Glass Card */
+    header {
+      margin-bottom: 32px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 480px 1fr;
+      gap: 24px;
+      animation: slide-in 0.6s ease-out 0.2s backwards;
+    }
+
+    /* ========== LIQUID GLASS CARD ========== */
     .glass-card {
-      background: var(--glass-bg);
-      backdrop-filter: blur(var(--blur));
-      -webkit-backdrop-filter: blur(var(--blur));
-      border: 1px solid var(--glass-border);
-      border-radius: 28px;
-      padding: 32px;
-      box-shadow: 
-        0 8px 32px var(--glass-shadow),
-        inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       position: relative;
+      background: var(--glass-bg);
+      backdrop-filter: blur(var(--blur-md)) saturate(180%);
+      -webkit-backdrop-filter: blur(var(--blur-md)) saturate(180%);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: var(--shadow-md);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       overflow: hidden;
     }
 
@@ -94,875 +164,836 @@
       left: 0;
       right: 0;
       height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+      background: linear-gradient(90deg, 
+        transparent, 
+        var(--glass-highlight), 
+        transparent
+      );
+      opacity: 0.6;
     }
 
     .glass-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 
-        0 12px 48px var(--glass-shadow),
-        inset 0 1px 0 rgba(255, 255, 255, 0.15);
-      border-color: rgba(255, 255, 255, 0.25);
+      border-color: var(--glass-highlight);
+      box-shadow: var(--shadow-lg), 0 0 60px rgba(0, 212, 255, 0.1);
+      transform: translateY(-2px);
     }
 
-    /* Header */
-    .header {
-      text-align: center;
-      margin-bottom: 48px;
-      animation: fadeInDown 0.8s ease-out;
-    }
-
-    @keyframes fadeInDown {
-      from {
-        opacity: 0;
-        transform: translateY(-30px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .header h1 {
-      font-size: 48px;
-      font-weight: 800;
-      background: linear-gradient(135deg, var(--primary-light), var(--primary), var(--purple));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      margin-bottom: 12px;
-      letter-spacing: -0.02em;
-    }
-
-    .header p {
-      font-size: 18px;
-      color: var(--text-secondary);
-      font-weight: 400;
-    }
-
-    /* Status Badge */
-    .status-badge {
-      display: inline-flex;
+    /* ========== STATUS BAR ========== */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      padding: 12px 24px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--glass-border);
-      border-radius: 100px;
-      font-size: 14px;
+      margin-bottom: 20px;
       font-weight: 600;
-      margin-bottom: 32px;
-      animation: fadeIn 0.6s ease-out 0.2s both;
+      font-size: 14px;
     }
 
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      animation: pulse 2s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.6; transform: scale(1.2); }
-    }
-
-    .status-waiting .status-dot { background: var(--warning); }
-    .status-ready .status-dot { background: var(--success); }
-    .status-running .status-dot { background: var(--primary); }
-
-    /* Upload Section */
-    .upload-section {
-      margin-bottom: 32px;
-    }
-
-    .upload-zone {
-      border: 2px dashed var(--glass-border);
-      border-radius: 20px;
-      padding: 48px 32px;
-      text-align: center;
-      cursor: pointer;
+    .badge {
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      backdrop-filter: blur(var(--blur-sm));
+      -webkit-backdrop-filter: blur(var(--blur-sm));
+      border: 1px solid rgba(255, 255, 255, 0.1);
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .badge.running {
+      background: linear-gradient(135deg, rgba(48, 209, 88, 0.2), rgba(48, 209, 88, 0.1));
+      color: var(--accent-green);
+      border-color: rgba(48, 209, 88, 0.3);
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+
+    .badge.ready {
+      background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(0, 212, 255, 0.1));
+      color: var(--accent-cyan);
+      border-color: rgba(0, 212, 255, 0.3);
+    }
+
+    .badge.waiting {
+      background: linear-gradient(135deg, rgba(255, 159, 10, 0.2), rgba(255, 159, 10, 0.1));
+      color: var(--accent-orange);
+      border-color: rgba(255, 159, 10, 0.3);
+    }
+
+    .badge.error {
+      background: linear-gradient(135deg, rgba(255, 55, 95, 0.2), rgba(255, 55, 95, 0.1));
+      color: var(--accent-pink);
+      border-color: rgba(255, 55, 95, 0.3);
+    }
+
+    /* ========== QR CODE CONTAINER ========== */
+    .qr-container {
+      width: 100%;
+      aspect-ratio: 1;
+      max-width: 280px;
+      margin: 0 auto 24px;
+      background: linear-gradient(135deg, rgba(0, 212, 255, 0.05), rgba(191, 90, 242, 0.05));
+      border: 2px solid var(--glass-border);
+      border-radius: 24px;
+      display: grid;
+      place-items: center;
       position: relative;
       overflow: hidden;
+      backdrop-filter: blur(var(--blur-sm));
+      -webkit-backdrop-filter: blur(var(--blur-sm));
+      animation: float 6s ease-in-out infinite;
     }
 
-    .upload-zone::before {
+    .qr-container::before {
       content: '';
       position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 0;
-      height: 0;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(0, 122, 255, 0.1), transparent);
-      transform: translate(-50%, -50%);
-      transition: all 0.5s ease;
+      inset: -2px;
+      background: linear-gradient(45deg, var(--accent-cyan), var(--accent-purple), var(--accent-cyan));
+      background-size: 200% 200%;
+      animation: shimmer 3s linear infinite;
+      border-radius: 24px;
+      opacity: 0.3;
+      z-index: -1;
     }
 
-    .upload-zone:hover::before {
-      width: 300px;
-      height: 300px;
+    #qrCanvas {
+      border-radius: 16px;
+      background: white;
+      padding: 12px;
     }
 
-    .upload-zone:hover {
-      border-color: var(--primary);
-      background: rgba(0, 122, 255, 0.05);
-      transform: scale(1.02);
-    }
-
-    .upload-zone.drag-over {
-      border-color: var(--success);
-      background: rgba(52, 199, 89, 0.1);
-      transform: scale(1.02);
-    }
-
-    .upload-icon {
-      font-size: 64px;
-      margin-bottom: 16px;
-      opacity: 0.8;
-    }
-
-    .upload-zone h3 {
-      font-size: 20px;
-      font-weight: 600;
-      margin-bottom: 8px;
-      color: var(--text-primary);
-    }
-
-    .upload-zone p {
-      color: var(--text-secondary);
-      font-size: 14px;
-    }
-
-    .file-input {
-      display: none;
-    }
-
-    /* Textarea */
-    .textarea-wrapper {
-      margin-top: 24px;
-    }
-
-    .textarea-wrapper label {
+    /* ========== FORM ELEMENTS ========== */
+    label {
       display: block;
-      font-size: 14px;
       font-weight: 600;
-      margin-bottom: 12px;
+      font-size: 13px;
+      margin-bottom: 8px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    textarea,
+    input[type="number"],
+    input[type="text"],
+    input[type="file"] {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(var(--blur-sm));
+      -webkit-backdrop-filter: blur(var(--blur-sm));
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
       color: var(--text-primary);
+      padding: 12px 16px;
+      font-family: inherit;
+      font-size: 14px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     textarea {
-      width: 100%;
-      min-height: 120px;
-      padding: 16px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--glass-border);
-      border-radius: 16px;
-      color: var(--text-primary);
-      font-family: 'Inter', monospace;
-      font-size: 14px;
+      min-height: 140px;
       resize: vertical;
+    }
+
+    textarea:focus,
+    input:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+      background: rgba(0, 212, 255, 0.05);
+      box-shadow: 0 0 0 4px rgba(0, 212, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+
+    input[type="file"] {
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      margin-right: 12px;
       transition: all 0.3s ease;
     }
 
-    textarea:focus {
-      outline: none;
-      border-color: var(--primary);
-      background: rgba(0, 122, 255, 0.05);
-      box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.1);
+    input[type="file"]::file-selector-button:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: var(--accent-cyan);
     }
 
-    /* Buttons */
-    .button-group {
-      display: flex;
+    small {
+      color: var(--text-tertiary);
+      font-size: 12px;
+      display: block;
+      margin-top: 6px;
+    }
+
+    /* ========== GRID LAYOUTS ========== */
+    .row {
+      display: grid;
       gap: 16px;
-      margin-top: 24px;
-      flex-wrap: wrap;
+      margin-bottom: 16px;
     }
 
-    .btn {
-      flex: 1;
-      min-width: 140px;
-      padding: 16px 32px;
+    .row-2 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    /* ========== BUTTONS ========== */
+    button {
+      position: relative;
       border: none;
-      border-radius: 16px;
-      font-size: 16px;
-      font-weight: 600;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      color: var(--bg-primary);
+      font-weight: 700;
+      font-size: 14px;
+      padding: 14px 20px;
+      border-radius: 14px;
       cursor: pointer;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      position: relative;
       overflow: hidden;
-      font-family: 'Inter', sans-serif;
+      box-shadow: 0 4px 16px rgba(0, 212, 255, 0.3);
     }
 
-    .btn::before {
+    button::before {
       content: '';
       position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 0;
-      height: 0;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.2);
-      transform: translate(-50%, -50%);
-      transition: width 0.6s, height 0.6s;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+      transition: left 0.5s ease;
     }
 
-    .btn:active::before {
-      width: 300px;
-      height: 300px;
+    button:hover::before {
+      left: 100%;
     }
 
-    .btn-primary {
-      background: linear-gradient(135deg, var(--primary), var(--primary-light));
-      color: white;
-      box-shadow: 0 4px 16px rgba(0, 122, 255, 0.3);
-    }
-
-    .btn-primary:hover {
+    button:hover:not(:disabled) {
       transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(0, 122, 255, 0.4);
+      box-shadow: 0 8px 24px rgba(0, 212, 255, 0.4);
     }
 
-    .btn-primary:disabled {
-      opacity: 0.5;
+    button:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      opacity: 0.4;
       cursor: not-allowed;
       transform: none;
     }
 
     .btn-secondary {
-      background: var(--glass-bg);
-      backdrop-filter: blur(20px);
+      background: linear-gradient(135deg, var(--accent-pink), var(--accent-orange));
+      box-shadow: 0 4px 16px rgba(255, 55, 95, 0.3);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      box-shadow: 0 8px 24px rgba(255, 55, 95, 0.4);
+    }
+
+    /* ========== CHECKBOX ========== */
+    .checkbox {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 14px;
+      cursor: pointer;
+      transition: color 0.3s ease;
+    }
+
+    .checkbox:hover {
       color: var(--text-primary);
+    }
+
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      accent-color: var(--accent-cyan);
+    }
+
+    /* ========== PROGRESS BAR ========== */
+    .progress-container {
+      margin-bottom: 20px;
+    }
+
+    .progress {
+      position: relative;
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 999px;
+      overflow: hidden;
       border: 1px solid var(--glass-border);
     }
 
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-
-    .btn-danger {
-      background: linear-gradient(135deg, var(--danger), var(--pink));
-      color: white;
-      box-shadow: 0 4px 16px rgba(255, 59, 48, 0.3);
-    }
-
-    .btn-danger:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(255, 59, 48, 0.4);
-    }
-
-    /* Progress Section */
-    .progress-section {
-      margin-top: 32px;
-      display: none;
-    }
-
-    .progress-section.active {
+    .progress span {
       display: block;
-      animation: fadeInUp 0.6s ease-out;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple), var(--accent-cyan));
+      background-size: 200% 100%;
+      animation: shimmer 2s linear infinite;
+      width: 0%;
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      border-radius: 999px;
+      box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
     }
 
-    @keyframes fadeInUp {
-      from {
-        opacity: 0;
-        transform: translateY(30px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    .progress-text {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      margin-top: 8px;
+      text-align: right;
+      font-weight: 600;
     }
 
-    .progress-stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
+    /* ========== LOGS ========== */
+    .logs {
+      max-height: 160px;
+      overflow: auto;
+      font-size: 12px;
+      font-family: 'SF Mono', 'Monaco', 'Courier New', monospace;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      line-height: 1.6;
     }
 
-    .stat-card {
+    .logs::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .logs::-webkit-scrollbar-track {
       background: rgba(255, 255, 255, 0.05);
-      padding: 20px;
+      border-radius: 3px;
+    }
+
+    .logs::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 3px;
+    }
+
+    .logs::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    /* ========== TABLE ========== */
+    .table-container {
+      overflow: auto;
+      max-height: 70vh;
       border-radius: 16px;
       border: 1px solid var(--glass-border);
+    }
+
+    .table-container::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .table-container::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .table-container::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      padding: 14px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    th {
+      color: var(--text-secondary);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      background: rgba(255, 255, 255, 0.02);
+      position: sticky;
+      top: 0;
+      backdrop-filter: blur(var(--blur-md));
+      -webkit-backdrop-filter: blur(var(--blur-md));
+      z-index: 10;
+    }
+
+    tbody tr {
       transition: all 0.3s ease;
     }
 
-    .stat-card:hover {
-      background: rgba(255, 255, 255, 0.08);
-      transform: translateY(-2px);
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.03);
     }
 
-    .stat-label {
-      font-size: 12px;
-      color: var(--text-tertiary);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 8px;
-      font-weight: 600;
-    }
-
-    .stat-value {
-      font-size: 32px;
-      font-weight: 700;
-      background: linear-gradient(135deg, var(--primary-light), var(--primary));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-
-    /* Progress Bar */
-    .progress-bar-container {
-      background: rgba(255, 255, 255, 0.05);
-      border-radius: 100px;
-      height: 12px;
-      overflow: hidden;
-      margin-bottom: 24px;
-      position: relative;
-    }
-
-    .progress-bar {
-      height: 100%;
-      background: linear-gradient(90deg, var(--primary), var(--primary-light), var(--purple));
-      background-size: 200% 100%;
-      border-radius: 100px;
-      transition: width 0.3s ease;
-      animation: shimmer 2s linear infinite;
-      position: relative;
-    }
-
-    .progress-bar::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-      animation: slide 1.5s ease-in-out infinite;
-    }
-
-    @keyframes shimmer {
-      0% { background-position: 0% 0%; }
-      100% { background-position: 200% 0%; }
-    }
-
-    @keyframes slide {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(100%); }
-    }
-
-    /* Results Section */
-    .results-section {
-      margin-top: 32px;
-    }
-
-    .results-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-
-    .results-header h2 {
-      font-size: 24px;
-      font-weight: 700;
-    }
-
-    .export-buttons {
-      display: flex;
-      gap: 12px;
-    }
-
-    .btn-small {
-      padding: 10px 20px;
-      font-size: 14px;
+    .preview {
+      width: 48px;
+      height: 48px;
       border-radius: 12px;
-    }
-
-    .results-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 20px;
-    }
-
-    .result-card {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--glass-border);
-      border-radius: 20px;
-      padding: 20px;
-      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      animation: fadeInScale 0.4s ease-out;
-    }
-
-    @keyframes fadeInScale {
-      from {
-        opacity: 0;
-        transform: scale(0.9);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-
-    .result-card:hover {
-      background: rgba(255, 255, 255, 0.08);
-      transform: translateY(-4px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-    }
-
-    .result-card.has-photo {
-      border-color: rgba(52, 199, 89, 0.5);
-    }
-
-    .result-card.no-photo {
-      border-color: rgba(255, 59, 48, 0.5);
-    }
-
-    .result-photo {
-      width: 100%;
-      aspect-ratio: 1;
-      border-radius: 16px;
       object-fit: cover;
-      margin-bottom: 16px;
+      border: 1px solid var(--glass-border);
       background: rgba(255, 255, 255, 0.05);
+      transition: transform 0.3s ease;
     }
 
-    .result-info {
-      font-size: 14px;
+    .preview:hover {
+      transform: scale(2.5);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+      z-index: 100;
     }
 
-    .result-number {
-      font-weight: 600;
-      color: var(--text-primary);
-      margin-bottom: 8px;
-      font-size: 16px;
-    }
-
-    .result-status {
-      display: inline-block;
+    /* ========== PILLS ========== */
+    .pill {
+      font-size: 11px;
       padding: 6px 12px;
       border-radius: 8px;
-      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-weight: 600;
-      margin-top: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
     }
 
-    .result-status.success {
-      background: rgba(52, 199, 89, 0.2);
-      color: var(--success);
+    .pill.ok {
+      background: rgba(48, 209, 88, 0.15);
+      color: var(--accent-green);
+      border: 1px solid rgba(48, 209, 88, 0.3);
     }
 
-    .result-status.error {
-      background: rgba(255, 59, 48, 0.2);
-      color: var(--danger);
+    .pill.fail {
+      background: rgba(255, 55, 95, 0.15);
+      color: var(--accent-pink);
+      border: 1px solid rgba(255, 55, 95, 0.3);
     }
 
-    /* Toast Notifications */
-    .toast {
-      position: fixed;
-      top: 24px;
-      right: 24px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(var(--blur));
-      border: 1px solid var(--glass-border);
-      border-radius: 16px;
-      padding: 16px 24px;
-      box-shadow: 0 8px 32px var(--glass-shadow);
-      z-index: 1000;
-      animation: slideInRight 0.4s ease-out;
-      max-width: 400px;
+    .pill.timeout {
+      background: rgba(255, 159, 10, 0.15);
+      color: var(--accent-orange);
+      border: 1px solid rgba(255, 159, 10, 0.3);
     }
 
-    @keyframes slideInRight {
-      from {
-        opacity: 0;
-        transform: translateX(100px);
+    /* ========== LINKS ========== */
+    a {
+      color: var(--accent-cyan);
+      text-decoration: none;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+
+    a::after {
+      content: '';
+      position: absolute;
+      bottom: -2px;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background: var(--accent-cyan);
+      transition: width 0.3s ease;
+    }
+
+    a:hover::after {
+      width: 100%;
+    }
+
+    /* ========== RESPONSIVE ========== */
+    @media (max-width: 1200px) {
+      .layout {
+        grid-template-columns: 1fr;
       }
-      to {
-        opacity: 1;
-        transform: translateX(0);
-      }
     }
 
-    .toast.success { border-left: 4px solid var(--success); }
-    .toast.error { border-left: 4px solid var(--danger); }
-    .toast.info { border-left: 4px solid var(--primary); }
-
-    /* Loading Spinner */
-    .spinner {
-      display: inline-block;
-      width: 20px;
-      height: 20px;
-      border: 3px solid rgba(255, 255, 255, 0.3);
-      border-top-color: white;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    /* Responsive */
     @media (max-width: 768px) {
-      .header h1 {
-        font-size: 36px;
+      body {
+        padding: 20px;
+      }
+
+      h1 {
+        font-size: 32px;
       }
 
       .glass-card {
-        padding: 24px;
-        border-radius: 20px;
+        padding: 20px;
       }
 
-      .button-group {
-        flex-direction: column;
-      }
-
-      .btn {
-        width: 100%;
-      }
-
-      .results-grid {
+      .row-2 {
         grid-template-columns: 1fr;
       }
 
-      .progress-stats {
-        grid-template-columns: 1fr;
+      .table-container {
+        max-height: 50vh;
       }
-    }
-
-    /* Scrollbar */
-    ::-webkit-scrollbar {
-      width: 10px;
-    }
-
-    ::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.05);
-    }
-
-    ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 5px;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.3);
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <h1>📱 WhatsApp Photo Checker</h1>
-      <p>Verifique fotos de perfil do WhatsApp com estilo futurista</p>
-    </div>
+    <header>
+      <h1>WhatsApp Photo Bot</h1>
+      <p>Envie números, leia o QR, acompanhe o progresso e baixe fotos de perfil. Quando demorar demais, seguimos para o próximo número automaticamente.</p>
+    </header>
 
-    <div class="glass-card">
-      <div id="statusBadge" class="status-badge status-waiting">
-        <span class="status-dot"></span>
-        <span id="statusText">Aguardando QR Code...</span>
-      </div>
-
-      <div class="upload-section">
-        <div class="upload-zone" id="uploadZone">
-          <div class="upload-icon">📄</div>
-          <h3>Arraste um arquivo CSV aqui</h3>
-          <p>ou clique para selecionar</p>
-          <input type="file" id="fileInput" class="file-input" accept=".csv,.txt">
+    <div class="layout">
+      <!-- LEFT PANEL: CONTROLS -->
+      <section class="glass-card">
+        <div class="status-bar">
+          <div>Status: <span id="status" class="badge waiting">Aguardando QR</span></div>
+          <div class="badge" id="counter">0 resultados</div>
         </div>
 
-        <div class="textarea-wrapper">
-          <label for="numbersInput">Ou cole os números aqui (um por linha):</label>
-          <textarea id="numbersInput" placeholder="5511999999999&#10;5511888888888&#10;..."></textarea>
+        <div class="qr-container">
+          <canvas id="qrCanvas" width="210" height="210"></canvas>
         </div>
 
-        <div class="button-group">
-          <button class="btn btn-primary" id="startBtn" disabled>
-            <span id="startBtnText">Iniciar Verificação</span>
-          </button>
-          <button class="btn btn-secondary" id="clearBtn">Limpar</button>
-          <button class="btn btn-danger" id="stopBtn" style="display: none;">Parar</button>
-        </div>
-      </div>
-
-      <div class="progress-section" id="progressSection">
-        <div class="progress-stats">
-          <div class="stat-card">
-            <div class="stat-label">Processados</div>
-            <div class="stat-value" id="processedCount">0</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Com Foto</div>
-            <div class="stat-value" id="withPhotoCount">0</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Sem Foto</div>
-            <div class="stat-value" id="withoutPhotoCount">0</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Total</div>
-            <div class="stat-value" id="totalCount">0</div>
+        <div class="row">
+          <div>
+            <label for="numbers">Número,CPF (um par por linha ou separados por ; ,)</label>
+            <textarea id="numbers" placeholder="5511999999999,12345678900&#10;5521999999999,98765432100"></textarea>
           </div>
         </div>
 
-        <div class="progress-bar-container">
-          <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+        <div class="row">
+          <div>
+            <label for="file">Ou carregue CSV</label>
+            <input type="file" id="file" accept=".csv,text/csv">
+            <small>Arquivo lido apenas no navegador.</small>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <div class="glass-card results-section" id="resultsSection" style="display: none;">
-      <div class="results-header">
-        <h2>📊 Resultados</h2>
-        <div class="export-buttons">
-          <button class="btn btn-secondary btn-small" id="exportJsonBtn">Exportar JSON</button>
-          <button class="btn btn-secondary btn-small" id="exportCsvBtn">Exportar CSV</button>
+        <div class="row row-2">
+          <div>
+            <label for="delay">Delay entre consultas (ms)</label>
+            <input type="number" id="delay" value="300" min="0" step="50">
+          </div>
+          <div>
+            <label for="timeout">Timeout por número (ms)</label>
+            <input type="number" id="timeout" value="8000" min="1000" step="500">
+          </div>
         </div>
-      </div>
-      <div class="results-grid" id="resultsGrid"></div>
+
+        <div class="row">
+          <label class="checkbox">
+            <input type="checkbox" id="downloadPhotos" checked>
+            <span>Baixar fotos de perfil</span>
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" id="onlyActive">
+            <span>Mostrar apenas números com WhatsApp ativo</span>
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" id="onlyPhoto">
+            <span>Mostrar apenas quem tem foto</span>
+          </label>
+        </div>
+
+        <div class="row row-2">
+          <button id="startBtn">Iniciar varredura</button>
+          <button id="stopBtn" class="btn-secondary" disabled>Parar</button>
+        </div>
+
+        <div class="row">
+          <div class="logs" id="log"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: RESULTS -->
+      <section class="glass-card">
+        <div class="status-bar">
+          <div>Resultados</div>
+          <div id="progressPill" class="pill ok">0/0</div>
+        </div>
+
+        <div class="progress-container">
+          <div class="progress"><span id="progressFill"></span></div>
+          <div class="progress-text" id="progressText">0%</div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Número</th>
+                <th>CPF</th>
+                <th>Nome</th>
+                <th>Mãe</th>
+                <th>Existe</th>
+                <th>Tempo (ms)</th>
+                <th>Foto</th>
+                <th>Chat</th>
+              </tr>
+            </thead>
+            <tbody id="results"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </div>
 
   <script>
-    let eventSource = null;
-    let allResults = [];
+    const resultsEl = document.getElementById('results');
+    const logEl = document.getElementById('log');
+    const statusEl = document.getElementById('status');
+    const counterEl = document.getElementById('counter');
+    const progressPill = document.getElementById('progressPill');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const qrCanvas = document.getElementById('qrCanvas');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const delayEl = document.getElementById('delay');
+    const timeoutEl = document.getElementById('timeout');
+    const downloadEl = document.getElementById('downloadPhotos');
+    const onlyActiveEl = document.getElementById('onlyActive');
+    const onlyPhotoEl = document.getElementById('onlyPhoto');
+    const numbersEl = document.getElementById('numbers');
+    const fileEl = document.getElementById('file');
 
-    // Toast notification
-    function showToast(message, type = 'info') {
-      const toast = document.createElement('div');
-      toast.className = `toast ${type}`;
-      toast.textContent = message;
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 4000);
+    let numbersFromFileRaw = '';
+    let totalPlanned = 0;
+    let currentDone = 0;
+    let currentTotal = 0;
+    let plannedFromServer = 0;
+    let currentPercent = 0;
+
+    function setProgress(done = 0, total = 0) {
+      currentDone = Math.max(0, done || 0);
+      currentTotal = Math.max(0, total || plannedFromServer || totalPlanned || 0);
+      const denom = currentTotal || 1;
+      currentPercent = Math.max(0, Math.min(100, (currentDone / denom) * 100));
+      progressFill.style.width = `${currentPercent}%`;
+      progressText.textContent = `${currentDone}/${currentTotal} (${Math.round(currentPercent)}%)`;
     }
 
-    // File upload handling
-    const uploadZone = document.getElementById('uploadZone');
-    const fileInput = document.getElementById('fileInput');
-    const numbersInput = document.getElementById('numbersInput');
+    function setStatus(text, className) {
+      statusEl.textContent = text;
+      statusEl.className = `badge ${className}`;
+    }
 
-    uploadZone.addEventListener('click', () => fileInput.click());
+    function addLog(message) {
+      const time = new Date().toLocaleTimeString();
+      logEl.innerText = `[${time}] ${message}\n` + logEl.innerText;
+    }
 
-    uploadZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      uploadZone.classList.add('drag-over');
-    });
+    function renderResults(items) {
+      const filtered = items
+        .filter(r => (onlyActiveEl.checked ? r.existe : true))
+        .filter(r => (onlyPhotoEl.checked ? !!r.fotoUrl : true));
+      resultsEl.innerHTML = filtered.map((r, idx) => {
+        const statusClass = r.erro === 'timeout' ? 'timeout' : r.existe ? 'ok' : 'fail';
+        const statusText = r.erro ? r.erro : r.existe ? 'existe' : 'não encontrado';
+        const foto = r.fotoUrl ? `<img class="preview" src="${r.fotoUrl}" alt="foto">` : '';
+        const chat = r.chatLink ? `<a href="${r.chatLink}" target="_blank">Abrir</a>` : '';
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${r.numero || '-'}</td>
+            <td>${r.cpf || '-'}</td>
+            <td>${r.nome || ''}</td>
+            <td>${r.mae || ''}</td>
+            <td><span class="pill ${statusClass}">${statusText}</span></td>
+            <td>${r.duracaoMs || ''}</td>
+            <td>${foto}</td>
+            <td>${chat}</td>
+          </tr>
+        `;
+      }).join('');
+      let tag = '';
+      if (onlyActiveEl.checked || onlyPhotoEl.checked) {
+        const tags = [];
+        if (onlyActiveEl.checked) tags.push('ativos');
+        if (onlyPhotoEl.checked) tags.push('com foto');
+        tag = ` (filtrados: ${tags.join(' + ')})`;
+      }
+      counterEl.textContent = `${filtered.length} resultados${tag}`;
+    }
 
-    uploadZone.addEventListener('dragleave', () => {
-      uploadZone.classList.remove('drag-over');
-    });
+    function parsePairs(raw) {
+      if (!raw) return [];
+      return raw
+        .split(/(?:\r?\n|;)+/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+          const [numero, ...rest] = line.split(',');
+          const cpf = (rest.join(',') || '').trim();
+          return { numero: (numero || '').trim(), cpf };
+        })
+        .filter(p => p.numero);
+    }
 
-    uploadZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      uploadZone.classList.remove('drag-over');
-      const file = e.dataTransfer.files[0];
-      if (file) handleFile(file);
-    });
-
-    fileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) handleFile(file);
-    });
-
-    function handleFile(file) {
+    fileEl.addEventListener('change', evt => {
+      const file = evt.target.files[0];
+      if (!file) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
-        numbersInput.value = e.target.result;
-        showToast('Arquivo carregado com sucesso!', 'success');
+      reader.onload = e => {
+        numbersFromFileRaw = e.target.result || '';
+        const count = parsePairs(numbersFromFileRaw).length;
+        addLog(`Arquivo carregado com ${count} linhas (número,CPF).`);
       };
       reader.readAsText(file);
-    }
+    });
 
-    // SSE Connection
-    function connectSSE() {
-      eventSource = new EventSource('/api/events');
+    onlyActiveEl.addEventListener('change', () => {
+      if (window.__results) renderResults(window.__results.filter(Boolean));
+    });
+    onlyPhotoEl.addEventListener('change', () => {
+      if (window.__results) renderResults(window.__results.filter(Boolean));
+    });
 
-      eventSource.addEventListener('status', (e) => {
-        const data = JSON.parse(e.data);
-        updateStatus(data.status);
-      });
+    startBtn.addEventListener('click', async () => {
+      const pairsRaw = parsePairs(numbersEl.value);
+      const pairsFile = parsePairs(numbersFromFileRaw);
+      const pairs = [...pairsRaw, ...pairsFile].filter(p => p.numero);
+      if (!pairs.length) {
+        addLog('Nenhum número informado.');
+        return;
+      }
+      const numbersList = pairs.map(p => p.numero);
+      const cpfsList = pairs.map(p => p.cpf || '');
+      window.__results = [];
+      renderResults([]);
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      addLog(`Iniciando varredura para ${numbersList.length} números...`);
+      totalPlanned = numbersList.length;
+      plannedFromServer = 0;
+      progressPill.textContent = `0/${totalPlanned}`;
+      setProgress(0, totalPlanned);
 
-      eventSource.addEventListener('progress', (e) => {
-        const data = JSON.parse(e.data);
-        updateProgress(data);
-      });
+      try {
+        const res = await fetch('/api/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            numeros: numbersList.join('\n'),
+            cpfs: cpfsList.join('\n'),
+            delayMs: Number(delayEl.value || 0),
+            timeoutMs: Number(timeoutEl.value || 8000),
+            downloadPhotos: downloadEl.checked
+          })
+        });
 
-      eventSource.addEventListener('result', (e) => {
-        const data = JSON.parse(e.data);
-        addResult(data);
-      });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          addLog(err.message || 'Erro ao iniciar.');
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+        } else {
+          const data = await res.json().catch(() => ({}));
+          plannedFromServer = Number(data.total || 0) || totalPlanned;
+          totalPlanned = plannedFromServer;
+          progressPill.textContent = `0/${totalPlanned}`;
+          setProgress(0, totalPlanned);
+          addLog(`Processo iniciado. Total planejado: ${totalPlanned}. Veja o QR e acompanhe o progresso.`);
+        }
+      } catch (err) {
+        addLog(err.message);
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    });
 
-      eventSource.addEventListener('qr', (e) => {
-        const data = JSON.parse(e.data);
-        showToast('QR Code gerado! Escaneie com seu WhatsApp.', 'info');
-      });
+    stopBtn.addEventListener('click', async () => {
+      stopBtn.disabled = true;
+      addLog('Solicitando parada...');
+      try {
+        const res = await fetch('/api/stop', { method: 'POST' });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          addLog(err.message || 'Não foi possível parar.');
+        } else {
+          addLog('Parada solicitada. Aguardando finalizar o número atual.');
+        }
+      } catch (err) {
+        addLog(err.message || 'Falha ao solicitar parada.');
+      }
+    });
 
-      eventSource.addEventListener('complete', (e) => {
-        const data = JSON.parse(e.data);
-        showToast(`Verificação concluída! ${data.withPhoto} com foto.`, 'success');
-        document.getElementById('stopBtn').style.display = 'none';
-        document.getElementById('startBtn').disabled = false;
-      });
-
-      eventSource.onerror = () => {
-        console.error('SSE connection error');
+    function handleEvent(event, handler) {
+      return e => {
+        try { handler(JSON.parse(e.data)); } catch (err) { console.error(err); }
       };
     }
 
-    function updateStatus(status) {
-      const badge = document.getElementById('statusBadge');
-      const text = document.getElementById('statusText');
-      const startBtn = document.getElementById('startBtn');
-
-      badge.className = 'status-badge';
-
-      if (status === 'waiting_qr') {
-        badge.classList.add('status-waiting');
-        text.textContent = 'Aguardando QR Code...';
-        startBtn.disabled = true;
-      } else if (status === 'ready') {
-        badge.classList.add('status-ready');
-        text.textContent = 'WhatsApp Conectado ✓';
-        startBtn.disabled = false;
-      } else if (status === 'running') {
-        badge.classList.add('status-running');
-        text.textContent = 'Processando...';
-        startBtn.disabled = true;
-      }
-    }
-
-    function updateProgress(data) {
-      document.getElementById('progressSection').classList.add('active');
-      document.getElementById('processedCount').textContent = data.processed;
-      document.getElementById('withPhotoCount').textContent = data.withPhoto;
-      document.getElementById('withoutPhotoCount').textContent = data.withoutPhoto;
-      document.getElementById('totalCount').textContent = data.total;
-
-      const percentage = (data.processed / data.total) * 100;
-      document.getElementById('progressBar').style.width = percentage + '%';
-    }
-
-    function addResult(result) {
-      allResults.push(result);
-      
-      const resultsSection = document.getElementById('resultsSection');
-      const resultsGrid = document.getElementById('resultsGrid');
-      
-      resultsSection.style.display = 'block';
-
-      const card = document.createElement('div');
-      card.className = `result-card ${result.fotoUrl ? 'has-photo' : 'no-photo'}`;
-
-      card.innerHTML = `
-        ${result.fotoUrl ? `<img src="${result.fotoUrl}" class="result-photo" alt="Foto de perfil">` : ''}
-        <div class="result-info">
-          <div class="result-number">${result.numero}</div>
-          <div class="result-status ${result.fotoUrl ? 'success' : 'error'}">
-            ${result.fotoUrl ? '✓ Com foto' : '✗ Sem foto'}
-          </div>
-        </div>
-      `;
-
-      resultsGrid.insertBefore(card, resultsGrid.firstChild);
-    }
-
-    // Start button
-    document.getElementById('startBtn').addEventListener('click', async () => {
-      const numbers = numbersInput.value.trim();
-      if (!numbers) {
-        showToast('Por favor, insira números para verificar.', 'error');
-        return;
-      }
-
-      allResults = [];
-      document.getElementById('resultsGrid').innerHTML = '';
-      document.getElementById('resultsSection').style.display = 'none';
-
-      try {
-        const response = await fetch('/api/start', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ numeros: numbers })
-        });
-
-        const data = await response.json();
-
-        if (response.ok) {
-          showToast('Verificação iniciada!', 'success');
-          document.getElementById('startBtn').disabled = true;
-          document.getElementById('stopBtn').style.display = 'block';
-        } else {
-          showToast(data.message || 'Erro ao iniciar verificação.', 'error');
+    function setupSSE() {
+      const es = new EventSource('/api/events');
+      es.addEventListener('qr', handleEvent('qr', data => {
+        setStatus('Escaneie o QR', 'waiting');
+        const qr = new QRious({ element: qrCanvas, value: data.qr, size: 210 });
+      }));
+      es.addEventListener('status', handleEvent('status', data => {
+        if (data.status === 'ready') setStatus('Conectado', 'ready');
+        if (data.status === 'running') setStatus('Consultando...', 'running');
+        if (data.status === 'waiting_qr') setStatus('Aguardando QR', 'waiting');
+        if (data.status === 'stopping') setStatus('Parando...', 'waiting');
+        if (data.status === 'ready') {
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
         }
-      } catch (error) {
-        showToast('Erro ao conectar com o servidor.', 'error');
-      }
-    });
-
-    // Stop button
-    document.getElementById('stopBtn').addEventListener('click', async () => {
-      try {
-        await fetch('/api/stop', { method: 'POST' });
-        showToast('Verificação interrompida.', 'info');
-        document.getElementById('stopBtn').style.display = 'none';
-        document.getElementById('startBtn').disabled = false;
-      } catch (error) {
-        showToast('Erro ao parar verificação.', 'error');
-      }
-    });
-
-    // Clear button
-    document.getElementById('clearBtn').addEventListener('click', () => {
-      numbersInput.value = '';
-      fileInput.value = '';
-      allResults = [];
-      document.getElementById('resultsGrid').innerHTML = '';
-      document.getElementById('resultsSection').style.display = 'none';
-      document.getElementById('progressSection').classList.remove('active');
-      showToast('Dados limpos.', 'info');
-    });
-
-    // Export functions
-    document.getElementById('exportJsonBtn').addEventListener('click', () => {
-      const dataStr = JSON.stringify(allResults, null, 2);
-      downloadFile(dataStr, 'resultados.json', 'application/json');
-      showToast('JSON exportado!', 'success');
-    });
-
-    document.getElementById('exportCsvBtn').addEventListener('click', () => {
-      const csv = ['Numero,Existe,Foto,Erro'].concat(
-        allResults.map(r => `${r.numero},${r.existe ? 'Sim' : 'Não'},${r.fotoUrl ? 'Sim' : 'Não'},${r.erro || ''}`)
-      ).join('\n');
-      downloadFile(csv, 'resultados.csv', 'text/csv');
-      showToast('CSV exportado!', 'success');
-    });
-
-    function downloadFile(content, filename, type) {
-      const blob = new Blob([content], { type });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+      }));
+      es.addEventListener('progress', handleEvent('progress', data => {
+        const total = totalPlanned || data.total || plannedFromServer || 0;
+        const done = Math.min(data.index + 1, total || data.total || 0);
+        progressPill.textContent = `${done}/${total || data.total}`;
+        setProgress(done, total);
+      }));
+      es.addEventListener('result', handleEvent('result', data => {
+        window.__results = window.__results || [];
+        window.__results[data.index] = data.result;
+        renderResults(window.__results.filter(Boolean));
+      }));
+      es.addEventListener('done', handleEvent('done', data => {
+        addLog(`Concluído: ${data.ok}/${data.total} encontrados.`);
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        plannedFromServer = data.total || plannedFromServer || totalPlanned;
+        setProgress(data.total, plannedFromServer);
+      }));
+      es.addEventListener('stopped', handleEvent('stopped', data => {
+        addLog(`Processo parado. Processados ${data.processed}/${data.planned}.`);
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        setProgress(data.processed, data.planned);
+      }));
+      es.addEventListener('error', e => {
+        if (e.data) {
+          try {
+            const data = JSON.parse(e.data);
+            addLog(data.message || 'Erro durante o processamento.');
+          } catch (_) {
+            addLog('Erro durante o processamento.');
+          }
+        } else {
+          addLog('Erro ou desconexão na escuta de eventos.');
+        }
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        setProgress(0, totalPlanned || 0);
+        console.error(e);
+      });
     }
 
-    // Initialize
-    connectSSE();
+    setupSSE();
   </script>
 </body>
 </html>
