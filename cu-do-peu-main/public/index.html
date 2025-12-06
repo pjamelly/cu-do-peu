@@ -1,0 +1,1376 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp Photo Bot • Liquid Glass UI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js" integrity="sha512-CmL7z2HssXlUZIeKq5Sg/v22MFVwtxFboGo3zQER9zaFl/yoaFiTEsIqdV/TLwakU6FJpaxRVS8Kd3kuMSK06A==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <style>
+    /* ============================================
+       🔮 LIQUID GLASS iOS 26 - DESIGN SYSTEM
+       ============================================ */
+
+    :root {
+      /* Liquid Glass Colors */
+      --glass-white: rgba(255, 255, 255, 0.08);
+      --glass-white-strong: rgba(255, 255, 255, 0.12);
+      --glass-border: rgba(255, 255, 255, 0.15);
+      --glass-border-strong: rgba(255, 255, 255, 0.25);
+
+      /* Neon Accents */
+      --neon-cyan: #00f0ff;
+      --neon-purple: #a855f7;
+      --neon-pink: #ec4899;
+      --neon-green: #10b981;
+      --neon-blue: #3b82f6;
+
+      /* Gradients */
+      --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      --gradient-accent: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      --gradient-success: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+      --gradient-danger: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+
+      /* Text Colors */
+      --text-primary: rgba(255, 255, 255, 0.95);
+      --text-secondary: rgba(255, 255, 255, 0.65);
+      --text-tertiary: rgba(255, 255, 255, 0.45);
+
+      /* Background */
+      --bg-base: #0a0a0f;
+      --bg-gradient: radial-gradient(circle at 15% 15%, rgba(102, 126, 234, 0.15) 0%, transparent 50%),
+                     radial-gradient(circle at 85% 85%, rgba(236, 72, 153, 0.15) 0%, transparent 50%),
+                     linear-gradient(180deg, #0a0a0f 0%, #050509 100%);
+
+      /* Shadows */
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.5);
+      --shadow-lg: 0 16px 64px rgba(0, 0, 0, 0.6);
+      --shadow-glow: 0 0 40px rgba(102, 126, 234, 0.3);
+
+      /* Animations */
+      --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-smooth: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-slow: 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* ============================================
+       🎨 BASE STYLES & RESET
+       ============================================ */
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--text-primary);
+      background: var(--bg-base);
+      background-image: var(--bg-gradient);
+      background-attachment: fixed;
+      min-height: 100vh;
+      padding: clamp(16px, 3vw, 32px);
+      line-height: 1.6;
+      overflow-x: hidden;
+      font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Animated Background Orbs */
+    body::before,
+    body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.15;
+      animation: float 20s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::before {
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, var(--neon-purple), transparent);
+      top: -200px;
+      right: -200px;
+      animation-delay: -5s;
+    }
+
+    body::after {
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, var(--neon-cyan), transparent);
+      bottom: -150px;
+      left: -150px;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(30px, -30px) scale(1.1); }
+      66% { transform: translate(-20px, 20px) scale(0.9); }
+    }
+
+    /* ============================================
+       🪟 LIQUID GLASS COMPONENTS
+       ============================================ */
+
+    .glass {
+      background: var(--glass-white);
+      backdrop-filter: blur(40px) saturate(180%);
+      -webkit-backdrop-filter: blur(40px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-md),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .glass::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg,
+        transparent,
+        rgba(255, 255, 255, 0.4),
+        transparent
+      );
+      opacity: 0.6;
+    }
+
+    /* Liquid shine effect */
+    .glass::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(
+        circle at center,
+        rgba(255, 255, 255, 0.1) 0%,
+        transparent 70%
+      );
+      opacity: 0;
+      transition: opacity var(--transition-slow);
+      pointer-events: none;
+    }
+
+    .glass:hover::after {
+      opacity: 1;
+      animation: liquid-shine 2s ease-in-out infinite;
+    }
+
+    @keyframes liquid-shine {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-10%, -10%); }
+    }
+
+    /* ============================================
+       📐 LAYOUT
+       ============================================ */
+
+    .container {
+      max-width: 1800px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    .header {
+      margin-bottom: clamp(24px, 4vw, 48px);
+      animation: slideDown 0.6s var(--spring);
+    }
+
+    .header h1 {
+      font-size: clamp(28px, 5vw, 48px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #ffffff 0%, #a855f7 50%, #00f0ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 12px;
+      line-height: 1.2;
+    }
+
+    .header p {
+      color: var(--text-secondary);
+      font-size: clamp(14px, 2vw, 16px);
+      max-width: 800px;
+      font-weight: 400;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(400px, 520px) 1fr;
+      gap: clamp(16px, 3vw, 28px);
+      animation: fadeInUp 0.8s var(--spring) 0.2s both;
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(40px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ============================================
+       🎴 CARDS
+       ============================================ */
+
+    .card {
+      border-radius: clamp(20px, 3vw, 32px);
+      padding: clamp(20px, 3vw, 32px);
+      transition: transform var(--transition-smooth),
+                  box-shadow var(--transition-smooth);
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg), var(--shadow-glow);
+    }
+
+    /* ============================================
+       🎯 STATUS BAR
+       ============================================ */
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      transition: all var(--transition-smooth);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.2); }
+    }
+
+    .badge.waiting {
+      background: rgba(251, 191, 36, 0.15);
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .badge.waiting::before {
+      background: #fbbf24;
+      box-shadow: 0 0 8px #fbbf24;
+    }
+
+    .badge.ready {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      border-color: rgba(59, 130, 246, 0.3);
+    }
+
+    .badge.ready::before {
+      background: #60a5fa;
+      box-shadow: 0 0 8px #60a5fa;
+    }
+
+    .badge.running {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .badge.running::before {
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+      animation: pulse 0.8s ease-in-out infinite;
+    }
+
+    .badge.error {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .badge.error::before {
+      background: #f87171;
+      box-shadow: 0 0 8px #f87171;
+    }
+
+    /* ============================================
+       📊 QR CODE SECTION
+       ============================================ */
+
+    .qr-container {
+      background: var(--glass-white-strong);
+      border-radius: 24px;
+      padding: 32px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border: 2px dashed var(--glass-border-strong);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .qr-container::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(102, 126, 234, 0.1), transparent 70%);
+      opacity: 0;
+      transition: opacity var(--transition-smooth);
+    }
+
+    .qr-container:hover::before {
+      opacity: 1;
+    }
+
+    .qr-wrapper {
+      width: 240px;
+      height: 240px;
+      background: white;
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: var(--shadow-md);
+      display: grid;
+      place-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .qr-wrapper::before {
+      content: '';
+      position: absolute;
+      inset: -50%;
+      background: conic-gradient(
+        from 0deg,
+        transparent 0deg 90deg,
+        rgba(102, 126, 234, 0.3) 90deg 180deg,
+        transparent 180deg 270deg,
+        rgba(236, 72, 153, 0.3) 270deg 360deg
+      );
+      animation: rotate 4s linear infinite;
+      opacity: 0.6;
+    }
+
+    @keyframes rotate {
+      to { transform: rotate(360deg); }
+    }
+
+    .qr-wrapper canvas {
+      position: relative;
+      z-index: 1;
+      border-radius: 12px;
+    }
+
+    .qr-label {
+      margin-top: 16px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      text-align: center;
+    }
+
+    /* ============================================
+       📝 FORM ELEMENTS
+       ============================================ */
+
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+
+    textarea,
+    input[type="number"],
+    input[type="text"],
+    input[type="file"] {
+      width: 100%;
+      background: var(--glass-white);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      color: var(--text-primary);
+      padding: 14px 16px;
+      font-family: inherit;
+      font-size: 14px;
+      transition: all var(--transition-smooth);
+      outline: none;
+    }
+
+    textarea {
+      min-height: 140px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    textarea:focus,
+    input:focus {
+      background: var(--glass-white-strong);
+      border-color: var(--glass-border-strong);
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1),
+                  var(--shadow-sm);
+      transform: translateY(-1px);
+    }
+
+    input[type="file"] {
+      padding: 12px 16px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: var(--gradient-primary);
+      border: none;
+      padding: 8px 16px;
+      border-radius: 10px;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      margin-right: 12px;
+      transition: transform var(--transition-fast);
+      font-size: 12px;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      transform: scale(1.05);
+    }
+
+    small {
+      color: var(--text-tertiary);
+      font-size: 12px;
+      margin-top: 6px;
+      display: block;
+    }
+
+    /* ============================================
+       🎛️ CHECKBOX
+       ============================================ */
+
+    .checkbox {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      padding: 12px;
+      border-radius: 12px;
+      transition: background var(--transition-smooth);
+      user-select: none;
+    }
+
+    .checkbox:hover {
+      background: var(--glass-white);
+    }
+
+    .checkbox input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      appearance: none;
+      background: var(--glass-white);
+      border: 2px solid var(--glass-border-strong);
+      border-radius: 6px;
+      transition: all var(--transition-smooth);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .checkbox input[type="checkbox"]:checked {
+      background: var(--gradient-primary);
+      border-color: transparent;
+    }
+
+    .checkbox input[type="checkbox"]:checked::after {
+      content: '✓';
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .checkbox span {
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    /* ============================================
+       🔘 BUTTONS
+       ============================================ */
+
+    .row {
+      display: grid;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .row.two-cols {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    button {
+      border: none;
+      border-radius: 16px;
+      padding: 16px 24px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: all var(--transition-smooth);
+      position: relative;
+      overflow: hidden;
+      font-family: inherit;
+      box-shadow: var(--shadow-sm);
+    }
+
+    button::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.2), transparent);
+      opacity: 0;
+      transition: opacity var(--transition-smooth);
+    }
+
+    button:hover::before {
+      opacity: 1;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-primary {
+      background: var(--gradient-primary);
+      color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-secondary {
+      background: var(--gradient-danger);
+      color: white;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(250, 112, 154, 0.4);
+    }
+
+    /* ============================================
+       📈 PROGRESS BAR
+       ============================================ */
+
+    .progress-container {
+      margin-bottom: 24px;
+    }
+
+    .progress {
+      position: relative;
+      width: 100%;
+      height: 8px;
+      background: var(--glass-white);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--gradient-success);
+      border-radius: 999px;
+      transition: width var(--transition-smooth);
+      position: relative;
+      box-shadow: 0 0 12px rgba(79, 172, 254, 0.6);
+    }
+
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg,
+        transparent,
+        rgba(255, 255, 255, 0.3),
+        transparent
+      );
+      animation: shimmer 2s infinite;
+    }
+
+    @keyframes shimmer {
+      to { transform: translateX(100%); }
+    }
+
+    .progress-text {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+      text-align: right;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ============================================
+       📋 LOGS
+       ============================================ */
+
+    .logs {
+      background: var(--glass-white);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 16px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-size: 13px;
+      font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      scrollbar-width: thin;
+      scrollbar-color: var(--glass-border-strong) transparent;
+    }
+
+    .logs::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .logs::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .logs::-webkit-scrollbar-thumb {
+      background: var(--glass-border-strong);
+      border-radius: 999px;
+    }
+
+    .logs::-webkit-scrollbar-thumb:hover {
+      background: var(--glass-border);
+    }
+
+    /* ============================================
+       📊 TABLE
+       ============================================ */
+
+    .table-container {
+      overflow-x: auto;
+      max-height: 70vh;
+      scrollbar-width: thin;
+      scrollbar-color: var(--glass-border-strong) transparent;
+    }
+
+    .table-container::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .table-container::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .table-container::-webkit-scrollbar-thumb {
+      background: var(--glass-border-strong);
+      border-radius: 999px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 14px;
+    }
+
+    thead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(40px);
+    }
+
+    th {
+      padding: 16px 12px;
+      text-align: left;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      background: var(--glass-white-strong);
+      border-bottom: 2px solid var(--glass-border-strong);
+    }
+
+    th:first-child {
+      border-top-left-radius: 12px;
+    }
+
+    th:last-child {
+      border-top-right-radius: 12px;
+    }
+
+    td {
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      transition: background var(--transition-fast);
+    }
+
+    tbody tr {
+      transition: all var(--transition-fast);
+    }
+
+    tbody tr:hover {
+      background: var(--glass-white);
+    }
+
+    .preview {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 2px solid var(--glass-border);
+      box-shadow: var(--shadow-sm);
+      transition: transform var(--transition-smooth);
+    }
+
+    .preview:hover {
+      transform: scale(2.5);
+      box-shadow: var(--shadow-lg);
+      z-index: 100;
+      position: relative;
+    }
+
+    /* ============================================
+       🏷️ PILLS
+       ============================================ */
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      backdrop-filter: blur(20px);
+      border: 1px solid;
+    }
+
+    .pill.ok {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .pill.fail {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .pill.timeout {
+      background: rgba(251, 191, 36, 0.15);
+      color: #fbbf24;
+      border-color: rgba(251, 191, 36, 0.3);
+    }
+
+    /* ============================================
+       📱 RESPONSIVE
+       ============================================ */
+
+    @media (max-width: 1200px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 16px;
+      }
+
+      .card {
+        padding: 20px;
+        border-radius: 24px;
+      }
+
+      .header h1 {
+        font-size: 32px;
+      }
+
+      .qr-wrapper {
+        width: 200px;
+        height: 200px;
+      }
+
+      .row.two-cols {
+        grid-template-columns: 1fr;
+      }
+
+      table {
+        font-size: 12px;
+      }
+
+      th, td {
+        padding: 10px 8px;
+      }
+    }
+
+    /* ============================================
+       ✨ SPECIAL EFFECTS
+       ============================================ */
+
+    @keyframes glow-pulse {
+      0%, 100% {
+        box-shadow: 0 0 20px rgba(102, 126, 234, 0.4);
+      }
+      50% {
+        box-shadow: 0 0 40px rgba(102, 126, 234, 0.8);
+      }
+    }
+
+    .glow {
+      animation: glow-pulse 3s ease-in-out infinite;
+    }
+
+    /* Link styling */
+    a {
+      color: var(--neon-cyan);
+      text-decoration: none;
+      font-weight: 600;
+      transition: all var(--transition-fast);
+      position: relative;
+    }
+
+    a::after {
+      content: '';
+      position: absolute;
+      bottom: -2px;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background: var(--neon-cyan);
+      transition: width var(--transition-smooth);
+    }
+
+    a:hover::after {
+      width: 100%;
+    }
+
+    /* Selection */
+    ::selection {
+      background: rgba(102, 126, 234, 0.3);
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>WhatsApp Photo Bot</h1>
+      <p>Interface futurística com Liquid Glass. Envie números, escaneie o QR code e acompanhe o progresso em tempo real.</p>
+    </header>
+
+    <div class="layout">
+      <!-- ==================== CONTROL PANEL ==================== -->
+      <section class="card glass">
+        <div class="status-bar">
+          <div>
+            <span id="status" class="badge waiting">Aguardando QR</span>
+          </div>
+          <div class="badge" id="counter">0 resultados</div>
+        </div>
+
+        <!-- QR Code -->
+        <div class="qr-container">
+          <div class="qr-wrapper">
+            <canvas id="qrCanvas" width="210" height="210"></canvas>
+          </div>
+          <div class="qr-label">Escaneie com WhatsApp</div>
+        </div>
+
+        <!-- Numbers Input -->
+        <div>
+          <label for="numbers">Números e CPF (um par por linha)</label>
+          <textarea id="numbers" placeholder="5511999999999,12345678900&#10;5521999999999,98765432100"></textarea>
+        </div>
+
+        <!-- CSV Upload -->
+        <div style="margin-top: 16px;">
+          <label for="file">Ou carregue um arquivo CSV</label>
+          <input type="file" id="file" accept=".csv,text/csv">
+          <small>O arquivo é processado localmente no seu navegador</small>
+        </div>
+
+        <!-- Settings -->
+        <div class="row two-cols" style="margin-top: 16px;">
+          <div>
+            <label for="delay">Delay entre consultas (ms)</label>
+            <input type="number" id="delay" value="300" min="0" step="50">
+          </div>
+          <div>
+            <label for="timeout">Timeout por número (ms)</label>
+            <input type="number" id="timeout" value="8000" min="1000" step="500">
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div style="margin-top: 16px;">
+          <label class="checkbox">
+            <input type="checkbox" id="downloadPhotos" checked>
+            <span>Baixar fotos de perfil automaticamente</span>
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" id="onlyActive">
+            <span>Mostrar apenas números com WhatsApp ativo</span>
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" id="onlyPhoto">
+            <span>Mostrar apenas quem possui foto</span>
+          </label>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="row two-cols">
+          <button id="startBtn" class="btn-primary">Iniciar Varredura</button>
+          <button id="stopBtn" class="btn-secondary" disabled>Parar</button>
+        </div>
+
+        <!-- Logs -->
+        <div style="margin-top: 20px;">
+          <label>Console de Logs</label>
+          <div class="logs" id="log"></div>
+        </div>
+      </section>
+
+      <!-- ==================== RESULTS PANEL ==================== -->
+      <section class="card glass">
+        <div class="status-bar">
+          <div style="font-weight: 700; font-size: 16px;">Resultados</div>
+          <div id="progressPill" class="pill">0/0</div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-container">
+          <div class="progress">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+          </div>
+          <div class="progress-text" id="progressText">0/0 (0%)</div>
+        </div>
+
+        <!-- Results Table -->
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Número</th>
+                <th>CPF</th>
+                <th>Nome</th>
+                <th>Mãe</th>
+                <th>Status</th>
+                <th>Tempo (ms)</th>
+                <th>Foto</th>
+                <th>Chat</th>
+              </tr>
+            </thead>
+            <tbody id="results">
+              <!-- Results will be inserted here -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ============================================
+    // 🎮 APP STATE & DOM REFERENCES
+    // ============================================
+
+    const DOM = {
+      results: document.getElementById('results'),
+      log: document.getElementById('log'),
+      status: document.getElementById('status'),
+      counter: document.getElementById('counter'),
+      progressPill: document.getElementById('progressPill'),
+      progressFill: document.getElementById('progressFill'),
+      progressText: document.getElementById('progressText'),
+      qrCanvas: document.getElementById('qrCanvas'),
+      startBtn: document.getElementById('startBtn'),
+      stopBtn: document.getElementById('stopBtn'),
+      delay: document.getElementById('delay'),
+      timeout: document.getElementById('timeout'),
+      downloadPhotos: document.getElementById('downloadPhotos'),
+      onlyActive: document.getElementById('onlyActive'),
+      onlyPhoto: document.getElementById('onlyPhoto'),
+      numbers: document.getElementById('numbers'),
+      file: document.getElementById('file')
+    };
+
+    let state = {
+      numbersFromFile: '',
+      totalPlanned: 0,
+      currentDone: 0,
+      currentTotal: 0,
+      plannedFromServer: 0,
+      currentPercent: 0,
+      results: []
+    };
+
+    // ============================================
+    // 🎨 UI FUNCTIONS
+    // ============================================
+
+    function setProgress(done = 0, total = 0) {
+      state.currentDone = Math.max(0, done || 0);
+      state.currentTotal = Math.max(0, total || state.plannedFromServer || state.totalPlanned || 0);
+      const denom = state.currentTotal || 1;
+      state.currentPercent = Math.max(0, Math.min(100, (state.currentDone / denom) * 100));
+
+      DOM.progressFill.style.width = `${state.currentPercent}%`;
+      DOM.progressText.textContent = `${state.currentDone}/${state.currentTotal} (${Math.round(state.currentPercent)}%)`;
+    }
+
+    function setStatus(text, className) {
+      DOM.status.textContent = text;
+      DOM.status.className = `badge ${className}`;
+    }
+
+    function addLog(message) {
+      const time = new Date().toLocaleTimeString('pt-BR');
+      const logEntry = document.createElement('div');
+      logEntry.textContent = `[${time}] ${message}`;
+      logEntry.style.opacity = '0';
+      logEntry.style.transform = 'translateX(-10px)';
+      logEntry.style.transition = 'all 0.3s ease';
+
+      DOM.log.prepend(logEntry);
+
+      requestAnimationFrame(() => {
+        logEntry.style.opacity = '1';
+        logEntry.style.transform = 'translateX(0)';
+      });
+
+      // Keep only last 50 logs
+      while (DOM.log.children.length > 50) {
+        DOM.log.removeChild(DOM.log.lastChild);
+      }
+    }
+
+    function renderResults(items) {
+      const filtered = items
+        .filter(r => DOM.onlyActive.checked ? r.existe : true)
+        .filter(r => DOM.onlyPhoto.checked ? !!r.fotoUrl : true);
+
+      DOM.results.innerHTML = filtered.map((r, idx) => {
+        const statusClass = r.erro === 'timeout' ? 'timeout' : r.existe ? 'ok' : 'fail';
+        const statusText = r.erro ? r.erro : r.existe ? 'existe' : 'não encontrado';
+        const foto = r.fotoUrl ? `<img class="preview" src="${r.fotoUrl}" alt="foto" loading="lazy">` : '—';
+        const chat = r.chatLink ? `<a href="${r.chatLink}" target="_blank">Abrir</a>` : '—';
+
+        return `
+          <tr style="animation: fadeInUp 0.3s ease ${idx * 0.02}s both;">
+            <td>${idx + 1}</td>
+            <td>${r.numero || '—'}</td>
+            <td>${r.cpf || '—'}</td>
+            <td>${r.nome || '—'}</td>
+            <td>${r.mae || '—'}</td>
+            <td><span class="pill ${statusClass}">${statusText}</span></td>
+            <td>${r.duracaoMs || '—'}</td>
+            <td>${foto}</td>
+            <td>${chat}</td>
+          </tr>
+        `;
+      }).join('');
+
+      let tag = '';
+      if (DOM.onlyActive.checked || DOM.onlyPhoto.checked) {
+        const tags = [];
+        if (DOM.onlyActive.checked) tags.push('ativos');
+        if (DOM.onlyPhoto.checked) tags.push('com foto');
+        tag = ` (${tags.join(' + ')})`;
+      }
+
+      DOM.counter.textContent = `${filtered.length} resultados${tag}`;
+    }
+
+    // ============================================
+    // 📊 DATA PARSING
+    // ============================================
+
+    function parsePairs(raw) {
+      if (!raw) return [];
+      return raw
+        .split(/(?:\r?\n|;)+/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+          const [numero, ...rest] = line.split(',');
+          const cpf = (rest.join(',') || '').trim();
+          return { numero: (numero || '').trim(), cpf };
+        })
+        .filter(p => p.numero);
+    }
+
+    // ============================================
+    // 🎯 EVENT HANDLERS
+    // ============================================
+
+    DOM.file.addEventListener('change', evt => {
+      const file = evt.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        state.numbersFromFile = e.target.result || '';
+        const count = parsePairs(state.numbersFromFile).length;
+        addLog(`📄 Arquivo carregado: ${count} linhas detectadas`);
+      };
+      reader.readAsText(file);
+    });
+
+    DOM.onlyActive.addEventListener('change', () => {
+      if (state.results.length) renderResults(state.results.filter(Boolean));
+    });
+
+    DOM.onlyPhoto.addEventListener('change', () => {
+      if (state.results.length) renderResults(state.results.filter(Boolean));
+    });
+
+    DOM.startBtn.addEventListener('click', async () => {
+      const pairsRaw = parsePairs(DOM.numbers.value);
+      const pairsFile = parsePairs(state.numbersFromFile);
+      const pairs = [...pairsRaw, ...pairsFile].filter(p => p.numero);
+
+      if (!pairs.length) {
+        addLog('⚠️ Nenhum número informado');
+        return;
+      }
+
+      const numbersList = pairs.map(p => p.numero);
+      const cpfsList = pairs.map(p => p.cpf || '');
+
+      state.results = [];
+      renderResults([]);
+
+      DOM.startBtn.disabled = true;
+      DOM.stopBtn.disabled = false;
+
+      addLog(`🚀 Iniciando varredura: ${numbersList.length} números`);
+
+      state.totalPlanned = numbersList.length;
+      state.plannedFromServer = 0;
+      DOM.progressPill.textContent = `0/${state.totalPlanned}`;
+      setProgress(0, state.totalPlanned);
+
+      try {
+        const res = await fetch('/api/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            numeros: numbersList.join('\n'),
+            cpfs: cpfsList.join('\n'),
+            delayMs: Number(DOM.delay.value || 0),
+            timeoutMs: Number(DOM.timeout.value || 8000),
+            downloadPhotos: DOM.downloadPhotos.checked
+          })
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          addLog(`❌ ${err.message || 'Erro ao iniciar'}`);
+          DOM.startBtn.disabled = false;
+          DOM.stopBtn.disabled = true;
+        } else {
+          const data = await res.json().catch(() => ({}));
+          state.plannedFromServer = Number(data.total || 0) || state.totalPlanned;
+          state.totalPlanned = state.plannedFromServer;
+          DOM.progressPill.textContent = `0/${state.totalPlanned}`;
+          setProgress(0, state.totalPlanned);
+          addLog(`✅ Processo iniciado: ${state.totalPlanned} números planejados`);
+        }
+      } catch (err) {
+        addLog(`❌ ${err.message}`);
+        DOM.startBtn.disabled = false;
+        DOM.stopBtn.disabled = true;
+      }
+    });
+
+    DOM.stopBtn.addEventListener('click', async () => {
+      DOM.stopBtn.disabled = true;
+      addLog('⏸️ Solicitando parada...');
+
+      try {
+        const res = await fetch('/api/stop', { method: 'POST' });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          addLog(`❌ ${err.message || 'Não foi possível parar'}`);
+        } else {
+          addLog('⏸️ Parada solicitada');
+        }
+      } catch (err) {
+        addLog(`❌ ${err.message || 'Falha ao solicitar parada'}`);
+      }
+    });
+
+    // ============================================
+    // 📡 SERVER-SENT EVENTS
+    // ============================================
+
+    function handleEvent(event, handler) {
+      return e => {
+        try {
+          handler(JSON.parse(e.data));
+        } catch (err) {
+          console.error('Event handler error:', err);
+        }
+      };
+    }
+
+    function setupSSE() {
+      const es = new EventSource('/api/events');
+
+      es.addEventListener('qr', handleEvent('qr', data => {
+        setStatus('Escaneie o QR', 'waiting');
+        new QRious({
+          element: DOM.qrCanvas,
+          value: data.qr,
+          size: 210,
+          level: 'H'
+        });
+      }));
+
+      es.addEventListener('status', handleEvent('status', data => {
+        const statusMap = {
+          'ready': { text: 'Conectado', class: 'ready' },
+          'running': { text: 'Consultando...', class: 'running' },
+          'waiting_qr': { text: 'Aguardando QR', class: 'waiting' },
+          'stopping': { text: 'Parando...', class: 'waiting' }
+        };
+
+        const status = statusMap[data.status];
+        if (status) {
+          setStatus(status.text, status.class);
+        }
+
+        if (data.status === 'ready') {
+          DOM.startBtn.disabled = false;
+          DOM.stopBtn.disabled = true;
+        }
+      }));
+
+      es.addEventListener('progress', handleEvent('progress', data => {
+        const total = state.totalPlanned || data.total || state.plannedFromServer || 0;
+        const done = Math.min(data.index + 1, total || data.total || 0);
+        DOM.progressPill.textContent = `${done}/${total || data.total}`;
+        setProgress(done, total);
+      }));
+
+      es.addEventListener('result', handleEvent('result', data => {
+        state.results[data.index] = data.result;
+        renderResults(state.results.filter(Boolean));
+      }));
+
+      es.addEventListener('done', handleEvent('done', data => {
+        addLog(`✅ Concluído: ${data.ok}/${data.total} encontrados`);
+        DOM.startBtn.disabled = false;
+        DOM.stopBtn.disabled = true;
+        state.plannedFromServer = data.total || state.plannedFromServer || state.totalPlanned;
+        setProgress(data.total, state.plannedFromServer);
+      }));
+
+      es.addEventListener('stopped', handleEvent('stopped', data => {
+        addLog(`⏹️ Processo parado: ${data.processed}/${data.planned} processados`);
+        DOM.startBtn.disabled = false;
+        DOM.stopBtn.disabled = true;
+        setProgress(data.processed, data.planned);
+      }));
+
+      es.addEventListener('error', e => {
+        if (e.data) {
+          try {
+            const data = JSON.parse(e.data);
+            addLog(`❌ ${data.message || 'Erro durante o processamento'}`);
+          } catch (_) {
+            addLog('❌ Erro durante o processamento');
+          }
+        } else {
+          addLog('⚠️ Conexão com servidor perdida');
+        }
+        DOM.startBtn.disabled = false;
+        DOM.stopBtn.disabled = true;
+        console.error('SSE Error:', e);
+      });
+    }
+
+    // ============================================
+    // 🚀 INITIALIZATION
+    // ============================================
+
+    setupSSE();
+    addLog('🎨 Interface Liquid Glass carregada');
+  </script>
+</body>
+</html>

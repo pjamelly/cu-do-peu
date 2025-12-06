@@ -1,0 +1,5 @@
+node_modules/
+.wwebjs_auth/
+fotos/
+resultado.json
+resultado.csv
